@@ -20,7 +20,6 @@ tap FX
 tap FX
 tap FX
 tap FX
-tap FX
 spin K3 2
 wait 300
 tapkey b2
@@ -37,7 +36,6 @@ expect padon 4
 expect droneon 0
 expect voice88 >-1
 wait 5000
-tap FX
 tap FX
 tap FX
 tap FX

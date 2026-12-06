@@ -1236,14 +1236,20 @@ static int amb_npage(void)
     return n;
 }
 static const uint8_t AMB_AT[SC_NUSED] = {0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 8, 9, 10, 11, 14, 15};
-static int amb_knob_at(int p)
+/* the pages in the order shown, with all nine: the scene's, Volume, Music, Key, Sound, Pad, then the nature pages
+ * together at the end (Nature, Wild, Fauna). Each a page as made: 0..3 the scene's four, 4 Key, 5 Sound, 6 Wild,
+ * 7 Pad, 8 Fauna (fewer pages: as made) */
+static const uint8_t AMB_PAGE_ORDER[SC_NPAGE] = {0, 1, 3, 4, 5, 7, 2, 6, 8};
+static int amb_page_made(int d) { return amb_npage() == SC_NPAGE ? AMB_PAGE_ORDER[d % SC_NPAGE] : d; }
+/* knob place p (a page as made x 4 + its knob): the knob (MIDI CC: in this order, whatever the pages' order) */
+static int amb_knob_made(int p)
 {
     int n = p < SC_NUSED ? AMB_AT[p] : p;          /* (the Key page: knobs 16..19, the project's own) */
-    static const uint8_t EXT_AT[4] = {0, 1, 3, 2};   /* (the extra pages shown Sound, Wild, Fauna, Pad: the
-                                                     * animals beside the rest of nature) */
-    if (p >= SC_EXT0 && p < SC_EXT0 + SC_NEXT)
-        n = SC_EXT0 + EXT_AT[(p - SC_EXT0) / 4] * 4 + (p - SC_EXT0) % 4;
     return amb.sc->own_swap && (n == 12 || n == 13) ? n ^ 1 : n;
+}
+static int amb_knob_at(int p)                     /* knob place p as shown (a page shown x 4 + its knob): the knob */
+{
+    return amb_knob_made(amb_page_made(p / 4) * 4 + p % 4);
 }
 static int amb_knob_pos(int n)
 {
@@ -1552,7 +1558,7 @@ static void amb_midi_in(void)
             for (i = 0; i < AMB_NLIVE; i++)
                 amb_mi.live[i].on = 0;
         } else if (st == 0xB0u && n >= 20u && n < 20u + SC_NUSED)
-            amb_mi.cc[amb_knob_at((int)n - 20)] = (int16_t)v;
+            amb_mi.cc[amb_knob_made((int)n - 20)] = (int16_t)v;
         else if (st == 0xB0u && n >= 36u && n < 36u + SC_NEXT)
             amb_mi.cc[SC_NUSED + (int)n - 36] = (int16_t)v;
         else if (st == 0xB0u && n == 1u)
@@ -1915,11 +1921,12 @@ static void amb_overlay(int32_t sy, int32_t sh)
         cv_round(4, 178, 232, 58, 6, K_PANEL);
         int np = amb_npage(), tw = 235 / np;
         for (i = 0; i < np; i++) {                   /* the pages' tabs over the bar, the one shown lit */
-            static const char *const PAGE[SC_NPAGE] = {0, "Volume", "Nature", "Music", "Key", "Sound", "Wild", "Fauna", "Pad"};
-            static const char *const SHORT[SC_NPAGE] = {0, "Vol", "Nat", "Mus", "Key", "Snd", "Wld", "Fau", "Pad"};
+            static const char *const PAGE[SC_NPAGE] = {0, "Volume", "Nature", "Music", "Key", "Sound", "Wild", "Pad", "Fauna"};
+            static const char *const SHORT[SC_NPAGE] = {0, "Vol", "Nat", "Mus", "Key", "Snd", "Wld", "Pad", "Fau"};
             char sn[5];
-            const char *pn = i ? (tw < 40 ? SHORT[i] : PAGE[i]) : amb.sc->name;
-            if (!i && tw < 40) {                     /* (many pages: the scene's name, its first three letters) */
+            int pm = amb_page_made(i);
+            const char *pn = pm ? (tw < 40 ? SHORT[pm] : PAGE[pm]) : amb.sc->name;
+            if (!pm && tw < 40) {                     /* (many pages: the scene's name, its first three letters) */
                 sn[0] = pn[0];
                 sn[1] = pn[1];
                 sn[2] = pn[2];

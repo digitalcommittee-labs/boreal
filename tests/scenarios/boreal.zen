@@ -49,8 +49,7 @@ tap FX
 tap FX
 tap FX
 tap FX
-tap FX
-expect page 5
+expect page 4
 spin K1 1
 expect knob20 1
 spin K3 2
@@ -67,14 +66,15 @@ tap FX
 tap FX
 tap FX
 tap FX
-expect page 6
+tap FX
+expect page 7
 spin K1 -1
 expect knob24 1
 spin K2 20
 expect knob25 60
 # the Fauna page (next, beside Wild): the loon, its own volume, often
 tap FX
-expect page 7
+expect page 8
 spin K1 1
 expect knob32 2
 spin K2 20

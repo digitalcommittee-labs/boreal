@@ -9,9 +9,8 @@ tap FX
 tap FX
 tap FX
 tap FX
-tap FX
 wait 300
-expect page 4
+expect page 3
 spin K1 3
 wait 300
 expect tonic 2
