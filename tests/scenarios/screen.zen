@@ -47,7 +47,7 @@ expect ledGLO 1
 expect ledSEL 1
 expect ledARP 0
 expect ledSEQ 1
-expect ledLFO 0
+expect ledLFO 1
 tap FX
 tap FX
 expect knob14 0

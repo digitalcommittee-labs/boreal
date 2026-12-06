@@ -1999,4 +1999,5 @@ SC_SMALL static void ht_mood_kv(int m, int16_t *kv)
 static const char *ht_mood_name(int m) { return HT_MOOD_NAME[sc_mood_base(m, HT_NMOOD)]; }
 
 static const scene_t SCENE_HOTARU = {"Hotaru", 3, ht_defaults, ht_enter, ht_leave, ht_background, ht_step, ht_draw, ht_key,
-                                     ht_knob, ht_knob_text, ht_regrow, HT_SOUND, 0, 0, HT_NMOOD, ht_mood_kv, ht_mood_name, 1};
+                                     ht_knob, ht_knob_text, ht_regrow, HT_SOUND, 0, 0, HT_NMOOD, ht_mood_kv, ht_mood_name, 1,
+                                     HT_KNOB};

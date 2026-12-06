@@ -2533,4 +2533,5 @@ SC_SMALL static void kp_mood_kv(int m, int16_t *kv)
 static const char *kp_mood_name(int m) { return KP_MOOD_NAME[sc_mood_base(m, KP_NMOOD)]; }
 
 static const scene_t SCENE_KOI = {"Koi", 2, kp_defaults, kp_enter, kp_leave, kp_background, kp_step, kp_draw, kp_key, kp_knob,
-                                  kp_knob_text, kp_regrow, KP_SOUND, 0, 0, KP_NMOOD, kp_mood_kv, kp_mood_name, 0};
+                                  kp_knob_text, kp_regrow, KP_SOUND, 0, 0, KP_NMOOD, kp_mood_kv, kp_mood_name, 0,
+                                  KP_KNOB};

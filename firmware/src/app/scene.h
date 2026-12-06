@@ -46,6 +46,7 @@ typedef struct {
     const char *(*mood_name)(int m);
     uint8_t own_swap;                      /* 1: its own two knobs (12, 13) the other way round on the Nature page
                                             * (Hotaru's Weather first) */
+    const int16_t (*kt)[4];                /* its knobs' lo, hi, step, default (MIDI CC sets a knob by value: ui.c) */
 } scene_t;
 
 

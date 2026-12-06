@@ -31,7 +31,8 @@ typedef struct {
     uint8_t frogs;                       /* (Hotaru's frogs, recorded or synthesized; unused now) */
     uint8_t key, scale, chord, drift;    /* the scenes' Key page, every mood and scene (0 each: as the mood has it):
                                           * key 1..12 C..B; scale 1..3 Yo, In, Min'yo; chord 1 held; drift 1 off, 2 often */
-    uint8_t rsv[3];                      /* room to grow: an older, shorter project loads (zeros here) */
+    uint8_t midi_out;                    /* a scene's notes sent out over MIDI (LFO): 0 off, 1 on */
+    uint8_t rsv[2];                      /* room to grow: an older, shorter project loads (zeros here) */
     uint8_t mood[4];                     /* each scene's mood (by its slot; 0 Natural) */
     uint8_t tweak[4];                    /* bit m: scene's mood m has the player's tweaks (mk), else as it was made */
     uint8_t mk[4][5][16];                /* each scene's moods' knobs as the player left them (each 0..255) */

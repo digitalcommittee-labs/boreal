@@ -599,7 +599,8 @@ static int expect(const char *what, const char *val)
         got = ht_alive();
     else if (!strcmp(what, "textfit")) {          /* every knob's name and every value it can show, in this
                                                   * scene, fit its quarter of the bar (56 px): the ones that don't */
-        const int16_t (*kt)[4] = amb.sc == &SCENE_SAKURA ? SK_KNOB : amb.sc == &SCENE_KOI ? KP_KNOB : HT_KNOB;
+        const int16_t (*kt)[4] = amb.sc == &SCENE_SAKURA ? SK_KNOB : amb.sc == &SCENE_KOI ? KP_KNOB :
+                                 amb.sc == &SCENE_BOREAL ? BO_KNOB : HT_KNOB;
         int i, v;
         got = 0;
         if (!amb.sc) {
@@ -749,6 +750,26 @@ static int expect(const char *what, const char *val)
             got += fm_voice_held(FM_VOICE_ID + k);
     } else if (!strncmp(what, "voice", 5))          /* voiceN: 1 if the scene note FM_VOICE_ID + N sounds, held */
         got = fm_voice_held(FM_VOICE_ID + atoi(what + 5));
+    else if (!strcmp(what, "midiout"))            /* a scene's notes sent out over MIDI (LFO): 0 off, 1 on */
+        got = proj.midi_out;
+    else if (!strcmp(what, "flakes")) {           /* Boreal: snowflakes falling now */
+        int i;
+        for (got = 0, i = 0; i < BO_NFLAKE; i++)
+            got += bo_f[i].on;
+    } else if (!strcmp(what, "bolanded"))         /* Boreal: near snowflakes that have landed */
+        got = (long)bo.landed;
+    else if (!strcmp(what, "surges"))             /* Boreal: the northern lights' surges */
+        got = (long)bo.surges;
+    else if (!strcmp(what, "swells"))             /* Boreal: swells played (surges, black keys) */
+        got = (long)bo.swells;
+    else if (!strcmp(what, "bogusts"))            /* Boreal: gusts of wind */
+        got = (long)bo.gusts;
+    else if (!strcmp(what, "bostars"))            /* Boreal: shooting stars */
+        got = (long)bo.stars;
+    else if (!strcmp(what, "aurora"))             /* Boreal: the lights' brightness now, x 100 */
+        got = (long)(bo.aur * 100.0f);
+    else if (!strcmp(what, "cloud"))              /* Boreal: the storm's cloud, x 100 */
+        got = (long)(bo.cloud * 100.0f);
     else if (!strcmp(what, "landed"))             /* Sakura: petals that have landed */
         got = (int)sk.landed;
     else if (!strcmp(what, "kept"))               /* the scene's picture is kept (REC) */

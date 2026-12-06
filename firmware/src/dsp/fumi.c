@@ -153,11 +153,15 @@ void fm_part_patch(int part, int slot)
 void fm_part_release(int part, int ms) { post_part(part, PART_RELEASE, ms); }
 void fm_part_level(int part, int pct) { post_part(part, PART_LEVEL, pct); }
 void fm_part_keep(int part, int on) { post_part(part, PART_KEEP, on); }
+void (*fm_voice_tap)(int id, int part, float cents, int vel, int dur_ms);
+void (*fm_voice_off_tap)(int id);
 void fm_voice(int id, int part, float cents, int vel, int pan, int dur_ms)
 {
     cmd_t *c;
     if (id < FM_VOICE_ID || id > 255 || part < 0 || part >= FM_NPART)
         return;
+    if (fm_voice_tap)
+        fm_voice_tap(id, part, cents, vel, dur_ms);
     if (!(c = post_slot(C_VOICE, id, dur_ms < 0 ? 0 : dur_ms > 32767 ? 32767 : dur_ms, cents)))
         return;
     c->part = (uint8_t)part;
@@ -200,6 +204,8 @@ void fm_shot(int slot, int set, int seg, int vel, int pan, int rate_pct) { fm_fr
 void fm_scene_gain(int pct) { post(C_SCENE_GAIN, 0, pct < 25 ? 25 : pct > 400 ? 400 : pct, 0.0f); }
 void fm_voice_off(int id)
 {
+    if (id >= FM_VOICE_ID && id <= 255 && fm_voice_off_tap)
+        fm_voice_off_tap(id);
     if (id >= FM_VOICE_ID && id <= 255)
         post(C_VOICE_OFF, id, 0, 0.0f);
 }

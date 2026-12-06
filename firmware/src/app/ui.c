@@ -115,7 +115,8 @@ static void knob_set(int p, int v);
 #include "scene_sakura.c"
 #include "scene_koi.c"
 #include "scene_hotaru.c"
-static const scene_t *const SCENES[] = {&SCENE_SAKURA, &SCENE_KOI, &SCENE_HOTARU};   /* (the Bench load test went:
+#include "scene_boreal.c"
+static const scene_t *const SCENES[] = {&SCENE_SAKURA, &SCENE_KOI, &SCENE_HOTARU, &SCENE_BOREAL};   /* (the Bench load test went:
                                                                                      * "jarring" between scenes; its slot 1 is free) */
 #define NSCENES ((int)(sizeof SCENES / sizeof SCENES[0]))
 
@@ -838,6 +839,9 @@ static int amb_leds(void)
         dk |= 1u << BLACK_K[i];
     if (amb.sleep)
         b |= 1u << B_SEQ;                          /* (the sleep timer running: bright) */
+    db |= 1u << B_LFO;                             /* (LFO: MIDI out; bright while on) */
+    if (proj.midi_out)
+        b |= 1u << B_LFO;
     plat_leds_dim(db & ~b, dk & ~k);
     plat_leds(b, k);
     return 1;
@@ -958,6 +962,10 @@ static void amb_knob_text(int i, char *n, char *v) /* a knob's name and value, t
     }
 }
 
+static void amb_midi_reset(void);
+static void amb_mo_voice(int id, int part, float cents, int vel, int dur_ms);
+static void amb_mo_voice_off(int id);
+static void amb_mo_all_off(void);
 #define AMB_SCENE_GAIN 356                      /* the scenes +11 dB over the instrument (as loud at
                                                 * 75 % MASTER as they were at full: the MASTER knob is squared, 0.75^2
                                                 * = -5 dB; it was +6 dB) */
@@ -967,6 +975,9 @@ static void amb_enter(void)
     r8_dark(0);                                    /* (a scene that wants a dark curve asks in its enter) */
     SC_PT_TAGS("");                                /* (its parts: the scene names them in its draw) */
     amb.sc = SCENES[amb_index()];
+    amb_midi_reset();                              /* (MIDI: nothing held over from before; the scene's notes out) */
+    fm_voice_tap = amb_mo_voice;
+    fm_voice_off_tap = amb_mo_voice_off;
     r8_set_style(proj.style);
     r8_fade = r8_sleep = 256;
     amb.fade_dir = 0;
@@ -997,6 +1008,9 @@ static void amb_leave(void)
     if (amb.sc)
         amb.sc->leave();
     amb.sc = 0;
+    amb_midi_reset();
+    fm_voice_tap = 0;
+    fm_voice_off_tap = 0;
     while (amb.jw && project_save_step() > 0)      /* (a journal save under way: finished now) */
         ;
     amb.jw = 0;
@@ -1267,6 +1281,13 @@ static void amb_button(int b)                      /* on release, unless the pre
         say("SLEEP", AMB_SLEEP_NAME[amb.sleep]);
         break;
     case B_PLAY: amb_regrow(1); break;
+    case B_LFO:                                    /* the scene's notes out over MIDI, or not (kept) */
+        proj.midi_out = (uint8_t)!proj.midi_out;
+        if (!proj.midi_out)
+            amb_mo_all_off();
+        mark_dirty();
+        say("MIDI OUT", proj.midi_out ? "ON" : "OFF");
+        break;
 #if ZN_HUD
     case B_REC:                                    /* testing builds: the load readout over the scene, or not */
         hud.show = (uint8_t)!hud.show;
@@ -1334,6 +1355,175 @@ static void amb_tool(int b)
 }
 #endif
 
+/* ------------------------------------------------------------------------------------------------------------------
+ * Live control over MIDI, in a scene (USB and the TRS jack):
+ *   CC 20 .. 35   the sixteen knobs, by value (0..127 over each knob's range), in the order the pages show them:
+ *                 20..23 the scene's (Mood, Activity, Instrument, Space), 24..27 Volume, 28..31 Nature, 32..35 Music
+ *   CC 1          Activity (the mod wheel)
+ *   Program       the scene (0 Sakura, 1 Koi, 2 Hotaru, 3 Boreal; round past the last)
+ *   notes         channel 1: the scene's instrument (its notes' part), channel 2: its swells (the pads), channel 3: its
+ *                 drone's sound; any other channel: the koto, as in the instrument
+ *   CC 120, 123   everything off
+ * and out (LFO toggles it, kept): the scene's notes as they are played, channel 1 its notes, 2 its swells, 3 its
+ * drone, 4 the rest (chimes, runs, bowls), each with its own length, so a DAW can record the music or play other
+ * synths with it. A CC moved fast is taken once a frame (its last value) */
+#define AMB_NLIVE 24                            /* MIDI-in notes sounding at once on the scene's parts */
+#define AMB_LIVE_ID (FM_VOICE_ID + 64)          /* their ids: + 64 .. 87 (the scenes use + 0 .. 55) */
+static struct {
+    int16_t cc[SC_NUSED];                       /* a knob's value come in, not yet applied (-1: none) */
+    struct {
+        uint8_t on, ch, note;
+    } live[AMB_NLIVE];
+    uint8_t live_n;
+    struct {
+        uint8_t on, ch, note;
+        uint32_t off_at;
+    } out[96];                                  /* scene notes sent out, by voice id - FM_VOICE_ID */
+} amb_mi;
+
+static void amb_mo_off(int i)
+{
+    if (amb_mi.out[i].on)
+        fm_midi_out(0x80u | amb_mi.out[i].ch, amb_mi.out[i].note, 0);
+    amb_mi.out[i].on = 0;
+}
+static void amb_mo_all_off(void)
+{
+    int i;
+    for (i = 0; i < 96; i++)
+        amb_mo_off(i);
+}
+static void amb_mo_voice(int id, int part, float cents, int vel, int dur_ms)
+{
+    int i = id - FM_VOICE_ID, n;
+    if (!proj.midi_out || !proj.mode || i < 0 || i >= 96 || id >= AMB_LIVE_ID)
+        return;                                 /* (off; or a note that came in over MIDI: never sent back) */
+    amb_mo_off(i);
+    n = (int)fm_floorf(69.0f + cents * 0.01f + 0.5f);
+    n = n < 0 ? 0 : n > 127 ? 127 : n;
+    amb_mi.out[i].ch = (uint8_t)(part == 1 ? 0 : part == 4 ? 1 : part == 2 ? 2 : 3);
+    amb_mi.out[i].note = (uint8_t)n;
+    amb_mi.out[i].on = 1;
+    amb_mi.out[i].off_at = plat_ms() + (uint32_t)(dur_ms > 0 ? (dur_ms < 60 ? 60 : dur_ms) : 60000);   /* (held: till
+                                                       * let go, a minute at most) */
+    fm_midi_out(0x90u | amb_mi.out[i].ch, (uint32_t)n, (uint32_t)(vel < 1 ? 1 : vel > 127 ? 127 : vel));
+}
+static void amb_mo_voice_off(int id)
+{
+    int i = id - FM_VOICE_ID;
+    if (i >= 0 && i < 96)
+        amb_mo_off(i);
+}
+static void amb_mo_tick(void)
+{
+    uint32_t now = plat_ms();
+    int i;
+    for (i = 0; i < 96; i++)
+        if (amb_mi.out[i].on && (int32_t)(now - amb_mi.out[i].off_at) >= 0)
+            amb_mo_off(i);
+}
+static void amb_midi_reset(void)                /* a scene starting or ending: nothing held, nothing pending */
+{
+    int i;
+    amb_mo_all_off();
+    for (i = 0; i < AMB_NLIVE; i++)
+        if (amb_mi.live[i].on)
+            fm_voice_off(AMB_LIVE_ID + i);
+    memset(&amb_mi, 0, sizeof amb_mi);
+    for (i = 0; i < SC_NUSED; i++)
+        amb_mi.cc[i] = -1;
+}
+
+/* a knob set by value (a CC): its mood, the reverb, or the scene's own range, as a turn of so many detents (the
+ * scene's knob code does the rest, and the bar shows it, as a turn would) */
+static void amb_cc_set(int n, int v)
+{
+    if (n == 0) {                                  /* the Mood: one of the scene's, evenly over 0..127 */
+        int m = v * amb.sc->nmood / 128;
+        if (m != amb_mood()) {
+            amb_mood_go(m);
+            say(amb.sc->mood_name(m), 0);
+        }
+        amb.reset_m = -1;
+        amb.page = 0;
+        amb.touched = 0;
+        amb.touch_until = plat_ms() + 3000u;
+        amb.act_t = plat_ms();
+        return;
+    }
+    if (n == 3) {                                  /* Space: the reverb, the instrument's own */
+        const fm_param_t *pi = fm_param_info(P_REVERB);
+        int t = pi->lo + (v * (pi->hi - pi->lo) + 63) / 127;
+        if (t != proj.par[P_REVERB])
+            amb_turn(3, -1, t - proj.par[P_REVERB]);
+        return;
+    }
+    if (amb.sc->kt && amb.sc->kt[n][1] > amb.sc->kt[n][0]) {
+        int lo = amb.sc->kt[n][0], hi = amb.sc->kt[n][1], st = amb.sc->kt[n][2] > 0 ? amb.sc->kt[n][2] : 1,
+            t = lo + ((v * (hi - lo) + 63) / 127) / st * st, e = (t - amb.kv[n]) / st;
+        if (e)
+            amb_turn(n, -1, e);
+    }
+}
+static void amb_cc_apply(void)
+{
+    int n;
+    for (n = 0; n < SC_NUSED; n++)
+        if (amb_mi.cc[n] >= 0) {
+            int v = amb_mi.cc[n];
+            amb_mi.cc[n] = -1;
+            amb_cc_set(n, v);
+        }
+}
+
+static void amb_live_note(int ch, int note, int vel)
+{
+    int i, part = ch == 0 ? 1 : ch == 1 ? 4 : 2;
+    for (i = 0; i < AMB_NLIVE; i++)                /* (the same note again: let go first) */
+        if (amb_mi.live[i].on && amb_mi.live[i].ch == ch && amb_mi.live[i].note == note) {
+            fm_voice_off(AMB_LIVE_ID + i);
+            amb_mi.live[i].on = 0;
+        }
+    if (!vel)
+        return;
+    i = amb_mi.live_n++ % AMB_NLIVE;
+    amb_mi.live[i].on = 1;
+    amb_mi.live[i].ch = (uint8_t)ch;
+    amb_mi.live[i].note = (uint8_t)note;
+    fm_voice(AMB_LIVE_ID + i, part, 100.0f * ((float)note - 69.0f), vel, 64, 30000);
+}
+
+static void amb_midi_in(void)
+{
+    uint32_t pkt;
+    while (plat_midi_in(&pkt)) {
+        uint32_t st = (pkt >> 8) & 0xF0u, ch = (pkt >> 8) & 0x0Fu, n = (pkt >> 16) & 0x7Fu, v = (pkt >> 24) & 0x7Fu;
+        if ((st == 0x90u || st == 0x80u) && ch <= 2u)
+            amb_live_note((int)ch, (int)n, st == 0x90u ? (int)v : 0);
+        else if (st == 0x90u && v)
+            fm_note_vel(FM_NOTE_ID + (int)n, 1, 100.0f * ((float)n - 69.0f), (int)v);
+        else if (st == 0x80u || st == 0x90u)
+            fm_note(FM_NOTE_ID + (int)n, 0, 0.0f);
+        else if (st == 0xB0u && (n == 123u || n == 120u)) {
+            int i;
+            fm_panic();
+            for (i = 0; i < AMB_NLIVE; i++)
+                if (amb_mi.live[i].on)
+                    fm_voice_off(AMB_LIVE_ID + i);
+            for (i = 0; i < AMB_NLIVE; i++)
+                amb_mi.live[i].on = 0;
+        } else if (st == 0xB0u && n >= 20u && n < 20u + SC_NUSED)
+            amb_mi.cc[amb_knob_at((int)n - 20)] = (int16_t)v;
+        else if (st == 0xB0u && n == 1u)
+            amb_mi.cc[1] = (int16_t)v;
+        else if (st == 0xC0u && NSCENES > 1) {     /* a program: that scene, as PRESETS would (at once) */
+            amb.pre_to = (int8_t)(n % (uint32_t)NSCENES);
+            amb.pre_at = plat_ms() - AMB_PRESET_MS;
+            amb.act_t = plat_ms();
+        }
+    }
+}
+
 static void amb_input(void)
 {
     uint32_t btn = plat_buttons(), keys = plat_keys(), ch, i;
@@ -1389,7 +1579,9 @@ static void amb_input(void)
     }
     if (save_hold())
         return;
-    midi_in();
+    amb_midi_in();                                 /* (live control: CCs, notes on the scene's parts, programs) */
+    amb_cc_apply();
+    amb_mo_tick();
     if ((e = plat_enc(EN_SELECT)) != 0)            /* (SELECT Activity, ALGORITHM the */
         amb_turn(1, EN_SELECT, e);                 /* Mood, from any page; the key and scale come with the mood) */
     if ((e = sel_step(EN_ALGO)) != 0)

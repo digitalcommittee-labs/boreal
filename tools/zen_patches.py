@@ -122,6 +122,40 @@ PATCHES = [
         op(r=(99, 64, 40, 40), l=(99, 0, 0, 0), ol=46, fc=10, ff=8),                # OP5: the shimmer (2 x 5.4), short
         op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),                               # OP6: off
     ], fb=0, oks=0, lfs=30, lfd=0, lpmd=0, lamd=0, lks=0, lfw=0, lpms=0, trnsp=24)),
+    # ---- Boreal (a winter night, the northern lights): darker, longer sounds.
+    # Aurora: a pad that takes seconds to bloom and longer to go: three stacks whose modulators rise more slowly
+    # than their carriers, so the tone opens as it swells (dark, then a glassy shimmer, then dark again as it
+    # fades); the second carrier a few cents up, the third an octave up and quiet; a slow, gentle vibrato and a
+    # slow tremolo. For the curtains of light brightening.
+    ("AURORA", voice("Aurora", 5, [
+        op(r=(22, 18, 99, 22), l=(99, 94, 94, 0), ol=90, ams=1),                    # OP1 carrier: slow bloom
+        op(r=(14, 12, 99, 20), l=(99, 88, 88, 0), ol=72, fc=2),                     # OP2: opens slower still
+        op(r=(21, 18, 99, 22), l=(99, 94, 94, 0), ol=86, det=12, ams=1),            # OP3 carrier, a few cents up
+        op(r=(12, 10, 99, 20), l=(99, 86, 86, 0), ol=58, fc=3),                     # OP4: glass (3rd partial)
+        op(r=(20, 18, 99, 22), l=(99, 92, 92, 0), ol=74, fc=2, det=4, ams=1),       # OP5: the octave, quiet
+        op(r=(16, 14, 99, 20), l=(99, 80, 80, 0), ol=34, fc=1, ff=1),               # OP6: a slow beating grain
+    ], fb=1, oks=0, lfs=7, lfd=20, lpmd=3, lamd=16, lks=0, lfw=4, lpms=2, trnsp=24)),
+    # Dark Drone: the winter night's drone. Deep Pad's stacks, darker and slower: the modulators low (the 2nd
+    # partial only, a little), the third stack an octave under, a slow beat between the first two carriers; the
+    # modulators breathe with the LFO a little (a slow movement inside the tone, never a steady hum).
+    ("DARK_DRONE", voice("Dark Drone", 5, [
+        op(r=(18, 30, 99, 28), l=(99, 96, 96, 0), ol=90, ams=1),                    # OP1 carrier
+        op(r=(14, 30, 99, 28), l=(99, 90, 90, 0), ol=80, fc=1, ams=2),              # OP2: partials 2..3, breathing
+        op(r=(17, 30, 99, 28), l=(99, 96, 96, 0), ol=86, det=11, ams=1),            # OP3 carrier, a slow beat
+        op(r=(14, 30, 99, 28), l=(99, 88, 88, 0), ol=72, fc=2, ams=2),              # OP4: the 2nd partial, low
+        op(r=(16, 30, 99, 28), l=(99, 94, 94, 0), ol=84, fc=0, det=5, ams=1),       # OP5: the octave under
+        op(r=(20, 40, 99, 33), l=(80, 80, 80, 0), ol=0, fc=1),                      # OP6: silent
+    ], fb=0, oks=0, lfs=5, lfd=0, lpmd=0, lamd=18, lks=0, lfw=4, lpms=0, trnsp=24)),
+    # Ice: a snowflake landing, a crystal: a pure fundamental ringing ~3 s, a glassy 3rd partial (an octave and a
+    # fifth) that fades first, a tiny 7th-partial "tink" gone in a few tens of ms, a slow chorus.
+    ("ICE", voice("Ice", 5, [
+        op(r=(99, 32, 20, 30), l=(99, 82, 0, 0), ol=94, kvs=2),                     # OP1 carrier: the crystal
+        op(r=(99, 70, 40, 40), l=(99, 20, 0, 0), ol=54, fc=7, kvs=3),               # OP2: the tink, short
+        op(r=(99, 42, 26, 30), l=(99, 60, 0, 0), ol=70, fc=3, kvs=2),               # OP3 carrier: glass (3rd)
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),                               # OP4: off
+        op(r=(99, 30, 20, 30), l=(99, 84, 0, 0), ol=80, det=12),                    # OP5: the chorus
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),                               # OP6: off
+    ], fb=0, oks=0, lfs=30, lfd=0, lpmd=0, lamd=0, lks=0, lfw=0, lpms=0, trnsp=24)),
     # (Hotaru's Frog and Owl patches went: recordings call now; the shakuhachi the owl
     # replaced had fixed-frequency operators, "Stranger Things creepy")
     # (the earlier Whistle for the bush warbler went: a recording sings now)

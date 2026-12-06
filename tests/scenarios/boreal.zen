@@ -1,0 +1,72 @@
+# Boreal: a winter night; snow falls (a near flake landing is a note), the northern lights surge (a swell),
+# white keys play and flare the lights, black keys swell, the top one a gust
+# (ZEN-1 boots into Sakura; PRESETS three times: Boreal)
+wait 800
+spin PRESET 1
+wait 300
+spin PRESET 1
+wait 300
+spin PRESET 1
+wait 1500
+expect scene 3
+expect knob1 30
+expect knob9 35
+expect knob12 55
+expect textfit 0
+expect flakes >5
+wav boreal_natural.wav
+wait 60000
+wavstop
+expect bolanded >10
+expect scnotes >10
+shot boreal_dusk.png
+# the Aurora mood: a clear night, the lights everywhere
+turn ALGO 2
+wait 45000
+expect aurora >40
+expect surges >0
+expect swells >0
+shot boreal_aurora.png
+wav boreal_aurora.wav
+wait 90000
+wavstop
+shot boreal_aurora2.png
+# keys: white a note and a flare, black a swell, the top black a gust
+tapkey w8
+wait 50
+tapkey b3
+wait 50
+tapkey b10
+wait 3000
+shot boreal_keys.png
+expect bogusts >0
+# the Storm: snow, wind, the sky closing
+turn ALGO 1
+wait 60000
+expect cloud >60
+expect flakes >70
+shot boreal_storm.png
+wav boreal_storm.wav
+wait 40000
+wavstop
+# Polar Night
+turn ALGO 1
+wait 60000
+shot boreal_polar.png
+wav boreal_polar.wav
+wait 60000
+wavstop
+expect nvoices <20
+expect peak_db_max <0
+tap GLO
+wait 2000
+shot boreal_pixel.png
+tap GLO
+press HOME
+wait 800
+release HOME
+wait 6000
+expect mode 0
+expect nvoices 0
+expect stale 0
+expect race 0

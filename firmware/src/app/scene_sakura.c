@@ -2506,4 +2506,5 @@ SC_SMALL static void sk_mood_kv(int m, int16_t *kv)
 static const char *sk_mood_name(int m) { return SK_MOOD_NAME[sc_mood_base(m, SK_NMOOD)]; }
 
 static const scene_t SCENE_SAKURA = {"Sakura", 0, sk_defaults, sk_enter, sk_leave, sk_background, sk_step, sk_draw, sk_key, sk_knob,
-                                     sk_knob_text, sk_regrow, SK_SOUND, 0, 0, SK_NMOOD, sk_mood_kv, sk_mood_name, 0};
+                                     sk_knob_text, sk_regrow, SK_SOUND, 0, 0, SK_NMOOD, sk_mood_kv, sk_mood_name, 0,
+                                     SK_KNOB};

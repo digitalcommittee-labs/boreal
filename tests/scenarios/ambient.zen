@@ -14,7 +14,9 @@ release HOME
 wait 50
 expect mode 1
 expect view 0
-# PRESETS: from Sakura (the first scene) back round to Hotaru (the last)
+# PRESETS: from Sakura (the first scene) back round past Boreal (the last) to Hotaru
+spin PRESET -1
+wait 150
 spin PRESET -1
 wait 6000
 expect scene 2

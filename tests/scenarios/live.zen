@@ -1,0 +1,89 @@
+# Live control over MIDI in a scene: CC 20..35 the knobs by value, CC 1 Activity, programs the scene,
+# notes on channels 1..3 the scene's parts; LFO sends the scene's notes out
+wait 1500
+expect mode 1
+expect scene 0
+# a program: Boreal (3), at once
+midi C0 03 00
+wait 2500
+expect scene 3
+# CC 21: Activity (knob 1) to the top, then the bottom; CC 1 the same knob
+midi B0 15 7F
+wait 100
+expect knob1 100
+midi B0 15 00
+wait 100
+expect knob1 0
+midi B0 01 40
+wait 100
+expect knob1 50
+# a fast sweep: the last value wins
+midi B0 15 10
+midi B0 15 20
+midi B0 15 7F
+wait 100
+expect knob1 100
+# CC 20: the Mood (five: 0..25 Natural, 26..51 First Snow, 52..76 Aurora, 77..102 Storm, 103.. Polar Night)
+midi B0 14 40
+wait 200
+expect knob0 2
+midi B0 14 7F
+wait 200
+expect knob0 4
+# CC 22: Instrument (a list of five: Ice .. Koto)
+midi B0 16 7F
+wait 100
+expect knob2 4
+midi B0 16 00
+wait 100
+expect knob2 0
+# CC 27: Aurora (Volume page, its fourth): knob 7
+midi B0 1B 00
+wait 100
+expect knob7 0
+# CC 31: Snowfall (Nature page, its fourth): knob 9
+midi B0 1F 7F
+wait 100
+expect knob9 100
+# CC 28: Lights (Nature page, its first): knob 12
+midi B0 1C 7F
+wait 100
+expect knob12 100
+# CC 35: Tide (Music page, its fourth): knob 15
+midi B0 23 00
+wait 100
+expect knob15 0
+# CC 23: Space (the reverb)
+midi B0 17 00
+wait 100
+expect par26 0
+# notes: channel 1 the scene's instrument, channel 2 its pads, held until let go
+midi 90 3C 64
+midi 91 30 50
+wait 300
+expect voice64 1
+expect voice65 1
+midi 80 3C 00
+midi 81 30 00
+wait 300
+expect voice64 0
+expect voice65 0
+# MIDI out: LFO on, the scene's notes go out; off again
+tap LFO
+wait 100
+expect midiout 1
+expect ledLFO 2
+tapkey w5
+wait 200
+expect midi_out >0
+wait 20000
+tap LFO
+wait 100
+expect midiout 0
+# back in Sakura by program; the knobs there too
+midi C0 00 00
+wait 2500
+expect scene 0
+midi B0 15 7F
+wait 100
+expect knob1 100
