@@ -1,0 +1,374 @@
+# the Tempo page (EDIT): Tempo, Sync (the notes on its grid), Chords (every so many bars), Phrase (every so many
+# bars the music turns over); a MIDI clock leads it while one comes in; kept with the project
+wait 2300
+expect scene 0
+expect bpm 80
+tap EDIT
+wait 200
+expect page 9
+spin K1 40
+wait 200
+expect bpm 120
+# Sync: 1/8 (a note waits for the next eighth: 250 ms at 120)
+spin K2 2
+# Chords every 2 bars (4 s at 120), on the bar
+spin K3 3
+wait 200
+expect knob36 0
+tap LFO
+wait 100
+expect midiout 1
+wav tempo_sync.wav
+wait 60000
+wavstop
+expect chords >12
+expect chords <17
+expect scnotes >10
+# Phrase: 8 bars (16 s)
+tap EDIT
+wait 200
+expect page 9
+spin K4 4
+wait 64000
+expect phrases >2
+expect phrases <6
+# EDIT again: away; FX: the pages from the first
+tap EDIT
+wait 100
+tap EDIT
+wait 100
+tap FX
+expect page 0
+# a MIDI clock at 100 BPM (a tick every 25 ms) leads the tempo while it comes in
+midi FA 00 00
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+midi F8 00 00
+wait 25
+expect bpm >97
+expect bpm <103
+# the clock stops: the page's own tempo again
+wait 1500
+expect bpm 120
+# kept across a power-off
+wait 20000
+reboot
+wait 800
+expect bpm 120
+tap LFO

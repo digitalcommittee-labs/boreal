@@ -41,6 +41,9 @@ typedef struct {
     uint8_t ext[2][16];                  /* each scene's extra pages' knobs (Sound, Wild, Pad, Fauna), value + 1 (0: as
                                           * made), by its slot (two scenes: slot & 1). After
                                           * save_seq: an older, shorter project loads with zeros here */
+    uint8_t tempo, sync, chord_bars, phrase;   /* the Tempo page (EDIT): BPM (0: 80), the notes' grid (0 off), how
+                                          * often the chords change (0 free), the phrase's bars (0 off). After ext:
+                                          * older projects load these as made */
 } project_t;
 
 extern project_t proj;

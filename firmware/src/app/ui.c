@@ -958,8 +958,50 @@ static void amb_key_turn(int j, int32_t e)
         proj.chord = (uint8_t)v;
     cd_retune();
 }
+/* the Tempo page (EDIT; not among FX's pages): Tempo, Sync, Chords, Phrase: the project's, every scene's (the
+ * conductor's clock: conductor.c) */
+#define AMB_TEMPO_PAGE SC_NPAGE                     /* (amb.page: past the pages FX steps through) */
+static const char *const AMB_SYNC_NAME[5] = {"Off", "1/4", "1/8", "1/16", "1/8 Triplet"};
+static const char *const AMB_CHORD_NAME[14] = {"Free", "1/2 bar", "1 bar", "2 bars", "3 bars", "4 bars", "6 bars",
+                                               "8 bars", "12 bars", "16 bars", "24 bars", "32 bars", "48 bars", "64 bars"};
+static const char *const AMB_PHRASE_NAME[11] = {"Off", "1 bar", "2 bars", "4 bars", "8 bars", "12 bars", "16 bars",
+                                                "24 bars", "32 bars", "48 bars", "64 bars"};
+static void amb_tempo_turn(int j, int32_t e)
+{
+    if (j == 0) {
+        int t = (proj.tempo >= 30u ? proj.tempo : 80) + (int)e;
+        proj.tempo = (uint8_t)(t < 30 ? 30 : t > 200 ? 200 : t);
+    } else if (j == 1)
+        proj.sync = (uint8_t)((proj.sync % 5u + (uint32_t)((int)e % 5 + 5)) % 5u);
+    else if (j == 2)
+        proj.chord_bars = (uint8_t)((proj.chord_bars % 14u + (uint32_t)((int)e % 14 + 14)) % 14u);
+    else
+        proj.phrase = (uint8_t)((proj.phrase % 11u + (uint32_t)((int)e % 11 + 11)) % 11u);
+}
+static void amb_tempo_text(int j, char *n, char *v)
+{
+    static const char *const N[4] = {"Tempo", "Sync", "Chords", "Phrase"};
+    copy_str(n, N[j], 11);
+    if (j == 0) {
+        int ext = cd.ext_bpm > 0.0f && cd.now_ms - cd.ext_last < 600u;
+        itoa_u((uint32_t)(cd_bpm() + 0.5f), v);
+        if (ext) {                                 /* (a MIDI clock leading: "120 MIDI") */
+            int l = 0;
+            while (v[l])
+                l++;
+            copy_str(v + l, " MIDI", 6);
+        }
+    } else
+        copy_str(v, j == 1 ? AMB_SYNC_NAME[proj.sync % 5u] : j == 2 ? AMB_CHORD_NAME[proj.chord_bars % 14u]
+                                                           : AMB_PHRASE_NAME[proj.phrase % 11u], 11);
+}
+
 static void amb_knob_text(int i, char *n, char *v) /* a knob's name and value, the Mood's Reset in its place */
 {
+    if (i >= SC_TEMPO0 && i < SC_TEMPO0 + 4) {
+        amb_tempo_text(i - SC_TEMPO0, n, v);
+        return;
+    }
     if (i >= SC_KEY0 && i < SC_EXT0) {
         copy_str(n, AMB_KEYS[AMB_KEYNAME + i - SC_NUSED], 11);
         copy_str(v, AMB_KEYS[AMB_KEYO[i - SC_NUSED] + amb_key_val(i - SC_NUSED)], 11);
@@ -1240,7 +1282,7 @@ static const uint8_t AMB_AT[SC_NUSED] = {0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 8, 9, 1
  * together at the end (Nature, Wild, Fauna). Each a page as made: 0..3 the scene's four, 4 Key, 5 Sound, 6 Wild,
  * 7 Pad, 8 Fauna (fewer pages: as made) */
 static const uint8_t AMB_PAGE_ORDER[SC_NPAGE] = {0, 1, 3, 4, 5, 7, 2, 6, 8};
-static int amb_page_made(int d) { return amb_npage() == SC_NPAGE ? AMB_PAGE_ORDER[d % SC_NPAGE] : d; }
+static int amb_page_made(int d) { return d >= amb_npage() ? d : amb_npage() == SC_NPAGE ? AMB_PAGE_ORDER[d] : d; }
 /* knob place p (a page as made x 4 + its knob): the knob (MIDI CC: in this order, whatever the pages' order) */
 static int amb_knob_made(int p)
 {
@@ -1272,6 +1314,8 @@ static void amb_turn(int n, int enc, int32_t e)
 {
     if (n >= SC_KEY0 && n < SC_EXT0)
         amb_key_turn(n - SC_NUSED, e);             /* (the Key page: lists, one a detent, round) */
+    else if (n >= SC_TEMPO0)                       /* (the Tempo page: the tempo with the speed-up, lists round) */
+        amb_tempo_turn(n - SC_TEMPO0, n == SC_TEMPO0 && enc >= 0 ? accel(enc, e, 100) : e);
     else if (n >= SC_EXT0) {                       /* the extra pages: the scene's, kept by scene (not by mood) */
         sc_knob_mul = enc >= 0 ? accel(enc, e, 100) / e : 1;
         amb.sc->knob(n, e);
@@ -1314,10 +1358,19 @@ static void amb_button(int b)                      /* on release, unless the pre
     case B_FX:                                     /* the pages: FX the next, round; with the bar not shown, FX
                                                     * shows it at the first page, the scene's. Tabs over the
                                                     * knobs' bar show them all */
-        amb_page(plat_ms() < amb.touch_until ? amb.page + 1 : 0);
+        amb_page(plat_ms() < amb.touch_until && amb.page < AMB_TEMPO_PAGE ? amb.page + 1 : 0);
         break;
     case B_SEL:                                    /* the page before (with the bar not shown: the first, as FX) */
-        amb_page(plat_ms() < amb.touch_until ? amb.page - 1 : 0);
+        amb_page(plat_ms() < amb.touch_until && amb.page < AMB_TEMPO_PAGE ? amb.page - 1 : 0);
+        break;
+    case B_EDIT:                                   /* the Tempo page; EDIT again (shown): away */
+        if (amb.page == AMB_TEMPO_PAGE && plat_ms() < amb.touch_until)
+            amb.touch_until = 0;
+        else {
+            amb.page = AMB_TEMPO_PAGE;
+            amb.touched = -1;
+            amb.touch_until = plat_ms() + 3000u;
+        }
         break;
     case B_SEQ:                                    /* the sleep timer: the next time, from now (8 h: OFF) */
         amb.sleep = (uint8_t)((amb.sleep + 1) % AMB_NSLEEP);
@@ -1543,7 +1596,11 @@ static void amb_midi_in(void)
     uint32_t pkt;
     while (plat_midi_in(&pkt)) {
         uint32_t st = (pkt >> 8) & 0xF0u, ch = (pkt >> 8) & 0x0Fu, n = (pkt >> 16) & 0x7Fu, v = (pkt >> 24) & 0x7Fu;
-        if ((st == 0x90u || st == 0x80u) && ch <= 2u)
+        if (((pkt >> 8) & 0xFFu) == 0xF8u)          /* a MIDI clock: the Tempo page follows it */
+            cd_clock_tick();
+        else if (((pkt >> 8) & 0xFFu) == 0xFAu)     /* Start: the first beat now */
+            cd_clock_start();
+        else if ((st == 0x90u || st == 0x80u) && ch <= 2u)
             amb_live_note((int)ch, (int)n, st == 0x90u ? (int)v : 0);
         else if (st == 0x90u && v)
             fm_note_vel(FM_NOTE_ID + (int)n, 1, 100.0f * ((float)n - 69.0f), (int)v);
@@ -1920,6 +1977,11 @@ static void amb_overlay(int32_t sy, int32_t sh)
         int i;
         cv_round(4, 178, 232, 58, 6, K_PANEL);
         int np = amb_npage(), tw = 235 / np;
+        if (amb.page == AMB_TEMPO_PAGE) {            /* (EDIT's page: its own tab) */
+            cv_round(4, 161, 60, 16, 4, K_PANEL);
+            text_c(34, 162, &FONT_XS, "Tempo", K_KOTO);
+            np = 0;
+        }
         for (i = 0; i < np; i++) {                   /* the pages' tabs over the bar, the one shown lit */
             static const char *const PAGE[SC_NPAGE] = {0, "Volume", "Nature", "Music", "Key", "Sound", "Wild", "Pad", "Fauna"};
             static const char *const SHORT[SC_NPAGE] = {0, "Vol", "Nat", "Mus", "Key", "Snd", "Wld", "Pad", "Fau"};

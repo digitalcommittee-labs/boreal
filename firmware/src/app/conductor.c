@@ -111,7 +111,7 @@ static struct {
     float act;                             /* the activity, 0..1 */
     float arc_amt, arc_ph, arc_per, arc;   /* the arc: how far (0..1), where (turns), a tide's length (s), now (-1..1) */
     float quiet_next, quiet_left;          /* the notes' rest: seconds to the next, seconds left of this one */
-    uint32_t quiets;
+    uint32_t quiets, phrases, chords;
     int loops_on;                          /* Melody: Loops */
     int8_t loop[CD_NLOOP][CD_LOOPMAX];     /* each loop's notes (white keys), -1 a silent step */
     uint8_t loop_pos[CD_NLOOP];
@@ -143,6 +143,16 @@ static struct {
     uint8_t steps[7];                      /* the seven-note scale now (a progression's borrowed notes in it) */
     int prog_was;                          /* the progression last seen (a new one starts from its first chord) */
     int no_rests;                          /* the Pad page's Rests Off: the notes never rest */
+    uint32_t tk;                           /* the clock: ticks since the scene began (960 a beat, four beats a bar) */
+    float tk_frac;
+    float ext_bpm;                         /* a MIDI clock's tempo, while one comes in (0: none) */
+    uint32_t ext_last, ext_t0, ext_ticks;  /* its last tick (ms), when its beat began, ticks counted */
+    int last_hb, last_bar;                 /* half bars and bars already seen (the chords, the phrase) */
+    struct {                               /* notes waiting for the grid */
+        float wait;                        /* ms */
+        float cents;
+        int part, vel, pan, dur, echo;
+    } pq[12];
     int pad_mode, pad_wide, pad_oct;       /* the Pad page: 0 swells, 1 held; close or wide; low, mid, high */
     int pad_sw_n, pad_bank, pad_on, pad_n, pad_check;   /* swell voices used; the held chord's bank, notes, next look */
     float pad_c[4];                        /* the held chord's notes sounding (cents) */
@@ -743,6 +753,84 @@ static int cd_pick(float pos)
     return k;
 }
 
+/* ------------------------------------------------------------------------------------------------ the clock ---
+ * The Tempo page (EDIT): a tempo (or a MIDI clock's, while one comes in); Sync puts the scene's notes on its grid
+ * (a quarter, an eighth, a sixteenth, an eighth triplet): a leaf or a flake still lands when it lands, its note
+ * waits for the grid's next step (never more than one), so the music stays the scene's, in time; Chords: every so
+ * many bars (on the bar), or free; Phrase: every so many bars the music turns over (new notes in the motif, the
+ * loops new, a progression from its start). Off, as made: as before, unhurried, no grid */
+static const uint8_t CD_SYNC_DIV[5] = {0, 1, 2, 4, 3};
+static const uint8_t CD_CHORD_HB[14] = {0, 1, 2, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128};   /* half bars */
+static const uint8_t CD_PHRASE_BARS[11] = {0, 1, 2, 4, 8, 12, 16, 24, 32, 48, 64};
+static float cd_bpm(void)
+{
+    if (cd.ext_bpm > 0.0f && cd.now_ms - cd.ext_last < 600u)
+        return cd.ext_bpm;
+    return proj.tempo >= 30u ? (float)proj.tempo : 80.0f;
+}
+static float cd_beat_ms(void) { return 60000.0f / cd_bpm(); }
+static int cd_div(void) { return proj.sync < 5u ? CD_SYNC_DIV[proj.sync] : 0; }
+#define CD_PPQ 960u
+static void cd_clock_tick(void)               /* a MIDI clock tick (24 a beat) come in */
+{
+    if (cd.now_ms - cd.ext_last > 600u || !cd.ext_last) {   /* (a clock starting: counting from here) */
+        cd.ext_ticks = 0;
+        cd.ext_t0 = cd.now_ms;
+    }
+    cd.ext_last = cd.now_ms;
+    if (++cd.ext_ticks >= 24u) {              /* a beat: its tempo (eased), the clock in step with it */
+        float b = 60000.0f / (float)(cd.now_ms - cd.ext_t0 + 1u);
+        cd.ext_bpm = cd.ext_bpm > 0.0f ? cd.ext_bpm + 0.5f * (b - cd.ext_bpm) : b;
+        cd.ext_bpm = fm_clampf(cd.ext_bpm, 30.0f, 260.0f);
+        cd.ext_ticks = 0;
+        cd.ext_t0 = cd.now_ms;
+        cd.tk = (cd.tk + CD_PPQ / 2u) / CD_PPQ * CD_PPQ;
+        cd.tk_frac = 0.0f;
+    }
+}
+static void cd_clock_start(void)               /* (MIDI Start: the first beat now) */
+{
+    cd.tk = 0;
+    cd.tk_frac = 0.0f;
+    cd.last_hb = cd.last_bar = 0;
+}
+static float cd_grid_wait(void)               /* ms to the grid's next step (0: on it now) */
+{
+    int div = cd_div();
+    uint32_t step, r;
+    if (!div)
+        return 0.0f;
+    step = CD_PPQ / (uint32_t)div;
+    r = cd.tk % step;
+    if (r < step / 24u)
+        return 0.0f;
+    return (float)(step - r) * cd_beat_ms() / (float)CD_PPQ;
+}
+static void cd_echo_add(float cents, int vel, int pan, int part);
+/* a note, at once or on the grid; its echo (on the grid too: whole bars after) */
+static void cd_emit(int part, float cents, int vel, int pan, int dur, int echo)
+{
+    float w = cd_grid_wait();
+    int j;
+    if (w <= 0.0f) {
+        fm_voice(CD_PLUCK + (cd.pluck_n++ & 15), part, cents, vel, pan, dur);
+        if (echo)
+            cd_echo_add(cents, vel, pan, part);
+        return;
+    }
+    for (j = 0; j < 12; j++)
+        if (cd.pq[j].wait <= 0.0f) {
+            cd.pq[j].wait = w;
+            cd.pq[j].cents = cents;
+            cd.pq[j].part = part;
+            cd.pq[j].vel = vel;
+            cd.pq[j].pan = pan;
+            cd.pq[j].dur = dur;
+            cd.pq[j].echo = echo;
+            return;
+        }
+}
+
 static int cd_allow(uint32_t gap_ms)
 {
     if (cd_quiet())
@@ -756,6 +844,12 @@ static int cd_allow(uint32_t gap_ms)
 
 static int cd_pan(float pos) { return (int)(10.0f + 107.0f * fm_clampf(pos, 0.0f, 1.0f)); }
 
+static uint32_t cd_echo_ms(void)              /* (on the grid: the bars nearest the harmony's echo time) */
+{
+    float bar = 4.0f * cd_beat_ms();
+    int n = (int)((float)cd.echo_ms / bar + 0.5f);
+    return (uint32_t)((float)(n < 1 ? 1 : n) * bar);
+}
 static void cd_echo_add(float cents, int vel, int pan, int part)
 {
     int j;
@@ -764,7 +858,7 @@ static void cd_echo_add(float cents, int vel, int pan, int part)
         return;
     for (j = 0; j < CD_NECHO; j++)
         if (!cd.echo[j].at) {
-            cd.echo[j].at = cd.now_ms + cd.echo_ms + (sc_rnd() % 300u);
+            cd.echo[j].at = cd.now_ms + (cd_div() ? cd_echo_ms() : cd.echo_ms + (sc_rnd() % 300u));
             cd.echo[j].cents = cents;
             cd.echo[j].vel = (int)((float)vel * (0.4f + 0.3f * ea));
             cd.echo[j].pan = 127 - pan / 2 - 32;     /* from the other side, nearer the middle */
@@ -783,13 +877,17 @@ static int cd_note(float pos, float strength, int dur_ms, int part)
         return 0;
     k = cd_pick(pos);
     vel = 38 + (int)(70.0f * fm_clampf(strength, 0.0f, 1.0f));
-    fm_voice(CD_PLUCK + (cd.pluck_n++ & 15), part, cd_cents(k), vel, cd_pan(pos), dur_ms);
     cd.last_deg = k;
     cd.notes++;
     c = cd_cents(k);
-    if (sc_frand() < 0.3f * cd.echo_amt && k + cd_nd() < FM_NWHITE)
-        c = cd_cents(k + cd_nd());            /* the echo an octave up (five white keys; seven) */
-    cd_echo_add(c, vel, cd_pan(pos), part);
+    if (cd_div())                             /* on the grid: the note waits for it (its echo from there) */
+        cd_emit(part, c, vel, cd_pan(pos), dur_ms, 1);
+    else {
+        fm_voice(CD_PLUCK + (cd.pluck_n++ & 15), part, c, vel, cd_pan(pos), dur_ms);
+        if (sc_frand() < 0.3f * cd.echo_amt && k + cd_nd() < FM_NWHITE)
+            c = cd_cents(k + cd_nd());        /* the echo an octave up (five white keys; seven) */
+        cd_echo_add(c, vel, cd_pan(pos), part);
+    }
     return 1;
 }
 static int cd_pluck(float pos, float strength, int dur_ms) { return cd_note(pos, strength, dur_ms, 1); }
@@ -1041,6 +1139,18 @@ static void cd_step(uint32_t dt_ms)
 {
     int j;
     cd.now_ms += dt_ms;
+    {
+        float t = cd.tk_frac + (float)dt_ms * (float)CD_PPQ / cd_beat_ms();
+        cd.tk += (uint32_t)t;
+        cd.tk_frac = t - (float)(uint32_t)t;
+    }
+    for (j = 0; j < 12; j++)                  /* notes waiting for the grid */
+        if (cd.pq[j].wait > 0.0f && (cd.pq[j].wait -= (float)dt_ms) <= 0.0f) {
+            cd.pq[j].wait = 0.0f;
+            fm_voice(CD_PLUCK + (cd.pluck_n++ & 15), cd.pq[j].part, cd.pq[j].cents, cd.pq[j].vel, cd.pq[j].pan, cd.pq[j].dur);
+            if (cd.pq[j].echo)
+                cd_echo_add(cd.pq[j].cents, cd.pq[j].vel, cd.pq[j].pan, cd.pq[j].part);
+        }
     cd_pad_step(dt_ms);
     {   /* the arc, the rests, the loops' clock */
         float dt = (float)dt_ms * 0.001f;
@@ -1060,9 +1170,10 @@ static void cd_step(uint32_t dt_ms)
             cd.quiets++;
         }
         cd.loop_acc += dt;
-        while (cd.loop_acc >= 0.75f) {
+        while (cd.loop_acc >= (cd_div() ? cd_beat_ms() * 0.001f / (float)cd_div() : 0.75f)) {   /* (a step: a grid's,
+                                                                               * or three quarters of a second) */
             int l;
-            cd.loop_acc -= 0.75f;
+            cd.loop_acc -= cd_div() ? cd_beat_ms() * 0.001f / (float)cd_div() : 0.75f;
             for (l = 0; l < CD_NLOOP; l++)
                 cd.loop_pos[l] = (uint8_t)((cd.loop_pos[l] + 1) % CD_LOOP_LEN[l]);
         }
@@ -1112,7 +1223,7 @@ static void cd_step(uint32_t dt_ms)
                 cd.echoes++;
             }
             if (--cd.echo[j].left > 0) {
-                cd.echo[j].at += cd.echo_ms;
+                cd.echo[j].at += cd_div() ? cd_echo_ms() : cd.echo_ms;
                 cd.echo[j].vel = cd.echo[j].vel * 55 / 100;
             } else {
                 cd.echo[j].at = 0;
@@ -1123,15 +1234,43 @@ static void cd_step(uint32_t dt_ms)
         if (cd.drone_wait <= 0)
             cd_drone_set(1);                  /* to the new key or scale: a crossfade */
     }
-    cd.chord_left_ms -= (int)dt_ms;
+    {   /* the bars: a phrase turning over; the chords on their bars */
+        int hb = (int)(cd.tk / (2u * CD_PPQ)), bar = hb / 2, ph = proj.phrase < 11u ? CD_PHRASE_BARS[proj.phrase] : 0,
+            ch = proj.chord_bars < 14u ? CD_CHORD_HB[proj.chord_bars] : 0;
+        if (bar != cd.last_bar) {
+            cd.last_bar = bar;
+            if (ph && bar % ph == 0) {            /* a new phrase: new notes, new loops, the progression again */
+                cd_motif_new();
+                if (cd.loops_on)
+                    cd_loops_fill();
+                if (cd_prog())
+                    cd.pstep = -1;            /* (its first chord, with the chord change below) */
+                if (ch)
+                    cd.chord_left_ms = 0;
+                cd.phrases++;
+            }
+        }
+        if (hb != cd.last_hb) {
+            cd.last_hb = hb;
+            if (ch && hb % ch == 0)
+                cd.chord_left_ms = 0;         /* (a chord on its bar) */
+        }
+        if (ch) {
+            if (cd.chord_left_ms > 0)
+                cd.chord_left_ms = 1;         /* (only the bars change it) */
+        } else
+            cd.chord_left_ms -= (int)dt_ms;
+    }
     if (cd.chord_left_ms <= 0) {
+        cd.pad_check = 0;                     /* (the held pad: at once) */
         if (cd_prog()) {                      /* a progression: its next chord, every 10..28 s (Activity) */
-            cd.pstep = (cd.pstep + 1) % CD_PROGS[cd_prog() - 1].n;
+            cd.pstep = (cd.pstep + 1 + CD_PROGS[cd_prog() - 1].n) % CD_PROGS[cd_prog() - 1].n;
             cd.chord_left_ms = (int)((28000.0f - 18000.0f * cd.act) * (CD_PROGS[cd_prog() - 1].n > 8 ? 0.6f : 1.0f));
         } else {
             cd.chord = proj.chord ? 0 : (cd.chord + 1 + (int)(sc_rnd() % 3u)) % 5;   /* (Held: the home chord) */
             cd.chord_left_ms = 60000 + (int)(sc_rnd() % 120000u);
         }
+        cd.chords++;
         cd_drone_set(1);
         cd_motif_shift();
         if (cd.loops_on)

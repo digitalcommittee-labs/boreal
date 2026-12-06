@@ -722,7 +722,15 @@ static int expect(const char *what, const char *val)
         int m = cd_chord_mask();
         for (got = 0; m; m >>= 1)
             got += m & 1;
-    } else if (!strcmp(what, "padon"))            /* the held pad sounding: its notes (0: none); the drone on */
+    } else if (!strcmp(what, "bpm"))              /* the clock: its tempo; the bar it is in; chords and phrases turned */
+        got = (long)(cd_bpm() + 0.5f);
+    else if (!strcmp(what, "bar"))
+        got = (long)(cd.tk / (4u * CD_PPQ));
+    else if (!strcmp(what, "chords"))
+        got = (long)cd.chords;
+    else if (!strcmp(what, "phrases"))
+        got = (long)cd.phrases;
+    else if (!strcmp(what, "padon"))            /* the held pad sounding: its notes (0: none); the drone on */
         got = cd.pad_on ? cd.pad_n : 0;
     else if (!strcmp(what, "droneon"))
         got = cd.drone_on;
