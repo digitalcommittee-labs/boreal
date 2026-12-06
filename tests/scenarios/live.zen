@@ -33,10 +33,10 @@ expect knob0 2
 midi B0 14 7F
 wait 200
 expect knob0 4
-# CC 22: Instrument (a list of eight: Ice .. Koto)
+# CC 22: Instrument (a list of thirteen: Ice .. Koto)
 midi B0 16 7F
 wait 100
-expect knob2 7
+expect knob2 12
 midi B0 16 00
 wait 100
 expect knob2 0

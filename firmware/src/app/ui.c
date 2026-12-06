@@ -929,32 +929,33 @@ static void amb_reset_tick(uint32_t now)           /* stayed on Reset 2 s: the m
 /* the Key page (knobs 16..19): one setting for every mood and scene, each as the mood has it at first (Mood,
  * Moving, Slow): Key a fixed key (C..B), Scale one of the three, Chord held on the home chord, Drift the
  * key's own moves in Natural (off, every third dawn, every dawn). Kept in the project (proj.key ..) */
-static uint8_t *const AMB_KEYP[4] = {&proj.key, &proj.scale, &proj.chord, &proj.drift};
-/* the Key page: Key; Scale (the mood's, three five-note, three seven-note); Chord (Triad, Fifth, Seventh, moving
- * with the music or held on the home chord: kept as proj.chord_type and proj.chord); Drift */
-static const uint8_t AMB_KEYN[4] = {13, 7, 6, 3}, AMB_KEYO[4] = {0, 13, 20, 26};
+/* the Key page: Key; Scale (the mood's, three five-note, three seven-note); Chord (Triad, Fifth, Seventh:
+ * proj.chord_type); Progression (Free: the chords wander; Held: the home chord; or one of ten, in turn: proj.chord).
+ * (Drift, the key's slow wandering, keeps its setting off the page: slow, and never under a progression) */
+static const uint8_t AMB_KEYN[4] = {13, 7, 3, 12}, AMB_KEYO[4] = {0, 13, 20, 23};
 static const char *const AMB_KEYS[] = {"Mood", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
                                        "Mood", "Yo", "In", "Min'yo", "Major", "Minor", "Phrygian",
-                                       "Triad", "Fifth", "Seventh", "Held Triad", "Held Fifth", "Held 7th",
-                                       "Off", "Slow", "Often",
-                                       "Key", "Scale", "Chord", "Drift"};
-#define AMB_KEYNAME 29
-static int amb_key_val(int j)                      /* (Drift kept as 0 slow, 1 off, 2 often: zero as made) */
+                                       "Triad", "Fifth", "Seventh",
+                                       "Free", "Held", "Pop", "Pop Alt", "Jazz ii-V-I", "Blues 12", "Doo-Wop",
+                                       "Andalusian", "Modal", "Hotline", "Pachelbel", "Royal Road",
+                                       "Key", "Scale", "Chord", "Progression"};
+#define AMB_KEYNAME 35
+static int amb_key_val(int j)
 {
-    int v = *AMB_KEYP[j];
-    if (j == 2)
-        v = (proj.chord ? 3 : 0) + (proj.chord_type <= 2u ? proj.chord_type : 0);
-    v = j == 3 && v < 2 ? v ^ 1 : v;
+    int v = j == 0 ? proj.key : j == 1 ? proj.scale : j == 2 ? proj.chord_type : proj.chord;
     return v < AMB_KEYN[j] ? v : 0;
 }
 static void amb_key_turn(int j, int32_t e)
 {
     int v = (amb_key_val(j) + (int)e % AMB_KEYN[j] + AMB_KEYN[j]) % AMB_KEYN[j];   /* (round, as every list) */
-    if (j == 2) {
-        proj.chord = (uint8_t)(v >= 3);
-        proj.chord_type = (uint8_t)(v % 3);
-    } else
-        *AMB_KEYP[j] = (uint8_t)(j == 3 && v < 2 ? v ^ 1 : v);
+    if (j == 0)
+        proj.key = (uint8_t)v;
+    else if (j == 1)
+        proj.scale = (uint8_t)v;
+    else if (j == 2)
+        proj.chord_type = (uint8_t)v;
+    else
+        proj.chord = (uint8_t)v;
     cd_retune();
 }
 static void amb_knob_text(int i, char *n, char *v) /* a knob's name and value, the Mood's Reset in its place */

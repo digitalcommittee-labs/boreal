@@ -722,8 +722,16 @@ static int expect(const char *what, const char *val)
         int m = cd_chord_mask();
         for (got = 0; m; m >>= 1)
             got += m & 1;
+    } else if (!strcmp(what, "pstep"))            /* a progression's chord now (its place), its root (a degree) */
+        got = cd.pstep;
+    else if (!strcmp(what, "proot"))
+        got = cd_root();
+    else if (!strncmp(what, "step", 4) && what[4] >= '0' && what[4] <= '6') {   /* stepN: the scale's Nth note now,
+                                                  * semitones over the tonic (a progression's borrowed ones in it) */
+        cd_cents(0);
+        got = cd_prog() ? cd.steps[what[4] - '0'] : cd_w() ? CD_STEPS[cd_w() - 1][what[4] - '0'] : -1;
     } else if (!strcmp(what, "west"))             /* the scale: 0 five notes, 1 Major, 2 Minor, 3 Phrygian */
-        got = cd.west;
+        got = cd_w();
     else if (!strcmp(what, "scalenow"))
         got = cd.scale_cur;
     else if (!strncmp(what, "knob", 4))           /* knobN: the current scene's saved knob N (0..7) */

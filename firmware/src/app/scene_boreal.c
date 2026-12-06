@@ -9,11 +9,12 @@
  * Aurora pad), a big surge in the deep of the night a low note under it, a shooting star a little chime. Under it
  * all: the dark drone breathing, and the winter wind (its gusts blow the snow sideways).
  *
- *   KNOB 1 Activity   2 Instrument (Ice, Piano, Rhodes, Sine, Bell, Furin, Mallet, Koto)   3 Space (reverb)
+ *   KNOB 1 Activity   2 Instrument (Ice, Piano, Rhodes, Sine, Kalimba, Music Box, Vibes, Handpan, Harp, Bell,
+ *                     Furin, Mallet, Koto)   3 Space (reverb)
  *   MIX: Notes, Drone, Air, Aurora (the swells' level)
  *   NATURE: Lights (how active the northern lights are), Gusts (how often the wind gusts), Air Type, Snowfall
  *   MUSIC: Echo, Warmth, Phrases (Free, Loops), Tide
- *   SOUND: Pad (Aurora, Abyss, Glass, Soft: the swells' sound), Bass (a low drone under it all: its level, 0 off),
+ *   SOUND: Pad (Aurora, Abyss, Glass, Choir, Strings, Breath, Soft: the swells' sound), Bass (a low drone under it all: its level, 0 off),
  *          Bass Type (Sub, Pulse, Growl), Drone (Dark, Deep, Soft)
  *   WILD: Nature (Off, Fire, Lake Ice, Brook, Trickle, Deep), Nature Vol, Animals (Off, Owl, Loon, Wolf, Bullfrog, All),
  *         Calls (how often; 0 never)
@@ -32,7 +33,7 @@
 #define BO_NQ 8
 #define BO_KLO 6                                /* the notes: white keys 6..14 (the FM-1's speaker carries them) */
 #define BO_KN 9
-#define BO_NTONE 8
+#define BO_NTONE 13
 #define BO_SOUND 1
 #define BO_DARK 80                              /* the panel's dark curve (as Hotaru's night) */
 #define BO_ID_SWELL (FM_VOICE_ID + 48)          /* the aurora's swells: + 48 .. 53 (a note and its chord tone, three) */
@@ -53,13 +54,13 @@ static const int16_t BO_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default; SPACE 
                                                                                * Echo, Warmth */
     {0, 100, 1, 55}, {0, 100, 1, 30}, {0, 1, 1, 0}, {0, 100, 1, 50},          /* Lights, Gusts, Phrases, Tide */
     {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (the Key page: the glue's) */
-    {0, 3, 1, 0}, {0, 100, 1, 35}, {0, 2, 1, 0}, {0, 2, 1, 0},                /* Sound: Pad, Bass, Bass Type, Drone */
+    {0, 6, 1, 0}, {0, 100, 1, 35}, {0, 2, 1, 0}, {0, 2, 1, 0},                /* Sound: Pad, Bass, Bass Type, Drone */
     {0, 5, 1, 2}, {0, 100, 1, 40}, {0, SC_NAN - 1, 1, SC_AN_OWL}, {0, 100, 1, 30},   /* Wild: Nature (Lake Ice),
                                                                                * Nature Vol, Animals (Owl), Calls */
 };
-#define BO_NPAD 4
-static const uint8_t BO_PAD_SLOT[BO_NPAD] = {ZN_AURORA, ZN_ABYSS, ZN_GLASS_PAD, ZN_SOFT_SWELL};
-static const char *const BO_PAD_NAME[BO_NPAD] = {"Aurora", "Abyss", "Glass", "Soft"};
+#define BO_NPAD 7
+static const uint8_t BO_PAD_SLOT[BO_NPAD] = {ZN_AURORA, ZN_ABYSS, ZN_GLASS_PAD, ZN_CHOIR, ZN_STRINGS, ZN_BREATH, ZN_SOFT_SWELL};
+static const char *const BO_PAD_NAME[BO_NPAD] = {"Aurora", "Abyss", "Glass", "Choir", "Strings", "Breath", "Soft"};
 static const uint8_t BO_BASS_SLOT[3] = {ZN_SUB_BASS, ZN_PULSE_BASS, ZN_GROWL_BASS};
 static const char *const BO_BASS_NAME[3] = {"Sub", "Pulse", "Growl"};
 static const uint8_t BO_DRONE_SLOT[3] = {ZN_DARK_DRONE, ZN_DEEP_PAD, ZN_SOFT_PAD};
@@ -85,8 +86,10 @@ static const sc_set_t BO_MOODS[BO_NMOOD][10] = {
     {{BK_ACT, 12}, {BK_NOTES, 40}, {BK_DRONE, 55}, {BK_AIR, 20}, {BK_AURORA, 55}, {BK_SNOW, 15}, {BK_LIGHTS, 55},
      {BK_GUSTS, 20}, {BK_ECHO, 70}, {BK_DEPTH, 40}},  /* (the long dark: sparse, low, slow lights) */
 };
-static const uint8_t BO_TONE_SLOT[BO_NTONE] = {ZN_ICE, ZN_PIANO, ZN_RHODES, ZN_SINE, ZN_BELL, ZN_FURIN, ZN_MALLET, FM_P_KOTO};
-static const char *const BO_TONE_NAME[BO_NTONE] = {"Ice", "Piano", "Rhodes", "Sine", "Bell", "Furin", "Mallet", "Koto"};
+static const uint8_t BO_TONE_SLOT[BO_NTONE] = {ZN_ICE, ZN_PIANO, ZN_RHODES, ZN_SINE, ZN_KALIMBA, ZN_MUSIC_BOX, ZN_VIBES,
+                                               ZN_HANDPAN, ZN_HARP, ZN_BELL, ZN_FURIN, ZN_MALLET, FM_P_KOTO};
+static const char *const BO_TONE_NAME[BO_NTONE] = {"Ice", "Piano", "Rhodes", "Sine", "Kalimba", "Music Box", "Vibes",
+                                                   "Handpan", "Harp", "Bell", "Furin", "Mallet", "Koto"};
 
 typedef struct {
     float x, y, d, ph;                          /* where; its depth (0 far .. 1 near); its sway's phase */

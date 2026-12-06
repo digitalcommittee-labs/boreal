@@ -5,7 +5,7 @@ spin PRESET 1
 wait 2500
 expect scene 1
 expect knob2 0
-expect part1 118
+expect part1 121
 expect npage 7
 expect textfit 0
 wav automne_natural.wav

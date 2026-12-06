@@ -7,11 +7,12 @@
  * swell rises with it. A loon on the lake, geese crossing the sky now and then (a little chime).
  * In Natural the day goes round in half an hour: misty dawn, the clear morning, golden afternoon, dusk.
  *
- *   KNOB 1 Activity   2 Instrument (Piano, Rhodes, Sine, Koto, Mallet, Bell, Ice, Furin)   3 Space (reverb)
+ *   KNOB 1 Activity   2 Instrument (Piano, Rhodes, Sine, Kalimba, Music Box, Vibes, Handpan, Harp, Koto, Mallet,
+ *                     Bell, Ice, Furin)   3 Space (reverb)
  *   MIX: Notes, Drone, Air, Pad (the swells' level)
  *   NATURE: Wind (how often it gusts), Mist, Air Type, Leaves (how many fall)
  *   MUSIC: Echo, Warmth, Phrases (Free, Loops), Tide
- *   SOUND: Pad (Aurora, Abyss, Glass, Soft), Bass (a low drone: its level, 0 off), Bass Type, Drone Type
+ *   SOUND: Pad (Aurora, Abyss, Glass, Choir, Strings, Breath, Soft), Bass (a low drone: its level, 0 off), Bass Type, Drone Type
  *   WILD: Nature (Off, Brook, Trickle, Fire, Lake Ice, Deep), Nature Vol, Animals (Off, Owl, Loon, Wolf, Bullfrog,
  *         All), Calls (how often)
  *   White keys  a note at once; a leaf lets go above where the key is, and the water rings there
@@ -25,7 +26,7 @@
 #define AU_NQ 4
 #define AU_KLO 6
 #define AU_KN 9
-#define AU_NTONE 8
+#define AU_NTONE 13
 #define AU_SOUND 1
 #define AU_ID_SWELL (FM_VOICE_ID + 48)          /* swells: + 48 .. 53 */
 #define AU_ID_BASS (FM_VOICE_ID + 56)           /* the bass drone: + 56, 57 */
@@ -45,7 +46,7 @@ static const int16_t AU_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default; SPACE 
     {0, 3, 1, FM_AIR_BREEZE}, {0, 100, 1, 45}, {0, 100, 1, 45}, {0, 100, 1, 15},   /* Air Type, Leaves, Echo, Warmth */
     {0, 100, 1, 35}, {0, 100, 1, 40}, {0, 1, 1, 0}, {0, 100, 1, 50},          /* Wind, Mist, Phrases, Tide */
     {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (the Key page: the glue's) */
-    {0, 3, 1, 0}, {0, 100, 1, 25}, {0, 2, 1, 0}, {0, 2, 1, 1},                /* Sound: Pad, Bass, Bass Type, Drone */
+    {0, 6, 1, 0}, {0, 100, 1, 25}, {0, 2, 1, 0}, {0, 2, 1, 1},     /* Sound: Pad, Bass, Bass Type, Drone */
     {0, 5, 1, 1}, {0, 100, 1, 35}, {0, SC_NAN - 1, 1, SC_AN_LOON}, {0, 100, 1, 30},   /* Wild: Nature (Brook), Nature
                                                                                * Vol, Animals (Loon), Calls */
 };
@@ -66,10 +67,13 @@ static const sc_set_t AU_MOODS[AU_NMOOD][10] = {
     {{AK_ACT, 15}, {AK_NOTES, 45}, {AK_DRONE, 50}, {AK_AIR, 20}, {AK_PADL, 50}, {AK_LEAVES, 25}, {AK_WIND, 15},
      {AK_MIST, 30}, {AK_ECHO, 65}, {AK_DEPTH, 40}},  /* (the last light: sparse, low) */
 };
-static const uint8_t AU_TONE_SLOT[AU_NTONE] = {ZN_PIANO, ZN_RHODES, ZN_SINE, FM_P_KOTO, ZN_MALLET, ZN_BELL, ZN_ICE, ZN_FURIN};
-static const char *const AU_TONE_NAME[AU_NTONE] = {"Piano", "Rhodes", "Sine", "Koto", "Mallet", "Bell", "Ice", "Furin"};
-static const uint8_t AU_PAD_SLOT[4] = {ZN_AURORA, ZN_ABYSS, ZN_GLASS_PAD, ZN_SOFT_SWELL};
-static const char *const AU_PAD_NAME[4] = {"Aurora", "Abyss", "Glass", "Soft"};
+static const uint8_t AU_TONE_SLOT[AU_NTONE] = {ZN_PIANO, ZN_RHODES, ZN_SINE, ZN_KALIMBA, ZN_MUSIC_BOX, ZN_VIBES, ZN_HANDPAN,
+                                               ZN_HARP, FM_P_KOTO, ZN_MALLET, ZN_BELL, ZN_ICE, ZN_FURIN};
+static const char *const AU_TONE_NAME[AU_NTONE] = {"Piano", "Rhodes", "Sine", "Kalimba", "Music Box", "Vibes", "Handpan",
+                                                   "Harp", "Koto", "Mallet", "Bell", "Ice", "Furin"};
+#define AU_NPAD 7
+static const uint8_t AU_PAD_SLOT[AU_NPAD] = {ZN_AURORA, ZN_ABYSS, ZN_GLASS_PAD, ZN_CHOIR, ZN_STRINGS, ZN_BREATH, ZN_SOFT_SWELL};
+static const char *const AU_PAD_NAME[AU_NPAD] = {"Aurora", "Abyss", "Glass", "Choir", "Strings", "Breath", "Soft"};
 static const uint8_t AU_BASS_SLOT[3] = {ZN_SUB_BASS, ZN_PULSE_BASS, ZN_GROWL_BASS};
 static const char *const AU_BASS_NAME[3] = {"Sub", "Pulse", "Growl"};
 static const uint8_t AU_DRONE_SLOT[3] = {ZN_DARK_DRONE, ZN_DEEP_PAD, ZN_SOFT_PAD};
@@ -85,6 +89,7 @@ static const uint8_t AU_HUE_W[8] = {5, 3, 4, 2, 4, 4, 2, 2};   /* (how often eac
 typedef struct {
     float x, y, d, ph, vx;                      /* where; depth (0 far .. 1 near); its flutter; its drift */
     uint8_t on, hue;                            /* its color: 0..7 of AU_LEAF */
+    uint8_t front;                              /* from the two trees close by: in front of them (else behind) */
 } au_leaf_t;
 static au_leaf_t au_l[AU_NLEAF];
 static struct {
@@ -107,6 +112,21 @@ static struct {
 } au;
 
 static float au_scale(void) { return (float)r8_fb.w / 240.0f; }
+/* the trees close by (the maple, the birch, the spruces on the shore) stand in front: what is behind them (the lake's
+ * leaves, ripples, the loon, the geese) is drawn only where they are not */
+static int au_tree_px(uint8_t p) { return p >= AU_BARK && p < AU_SPRUCE + 4; }
+static void au_back_pset(surf_t *s, int32_t x, int32_t y, uint8_t c)
+{
+    if (x >= 0 && y >= 0 && x < s->w && y < s->h && !au_tree_px(s->px[y * s->w + x]))
+        s->px[y * s->w + x] = c;
+}
+static void au_back_rect(surf_t *s, int32_t x, int32_t y, int32_t w, int32_t h, uint8_t c)
+{
+    int32_t i, j;
+    for (j = 0; j < h && j < 16; j++)
+        for (i = 0; i < w && i < 32; i++)
+            au_back_pset(s, x + i, y + j, c);
+}
 static float au_land_y(float d) { return AU_LAKE + 3.0f + d * (236.0f - AU_LAKE); }   /* far ones on the far water */
 static uint32_t au_hash(int32_t x, int32_t y)
 {
@@ -348,16 +368,19 @@ static void au_leaf_new(au_leaf_t *f, float x, float y)
     f->ph = sc_frand();
     f->vx = 0.0f;
     f->hue = (uint8_t)(sc_rnd() & 7u);
+    f->front = 0;
     f->on = 1;
 }
 static void au_leaf_from_tree(au_leaf_t *f)    /* a leaf lets go: from the maple, the birch, or from beyond */
 {
     float r = sc_frand();
-    if (r < 0.5f)
+    if (r < 0.5f) {
         au_leaf_new(f, au.maple_x + 46.0f * (sc_frand() - 0.5f) * 2.0f, au.maple_y + 30.0f * (sc_frand() - 0.5f));
-    else if (r < 0.75f) {
+        f->front = 1;
+    } else if (r < 0.75f) {
         au_leaf_new(f, au.birch_x + 26.0f * (sc_frand() - 0.5f) * 2.0f, au.birch_y + 18.0f * (sc_frand() - 0.5f));
         f->hue = (uint8_t)(3 + (sc_rnd() & 1u));   /* (gold) */
+        f->front = 1;
     } else
         au_leaf_new(f, -10.0f + 260.0f * sc_frand(), -6.0f);
 }
@@ -406,33 +429,44 @@ static void au_leaves_step(float dt)
         if (au_rp[i].t > 0.0f)
             au_rp[i].t -= dt;
 }
-static void au_leaves_draw(surf_t *s, float k)
+static void au_leaves_draw(surf_t *s, float k, int front)
 {
     int i;
     for (i = 0; i < AU_NLEAF; i++) {
         const au_leaf_t *f = &au_l[i];
         int32_t x, y;
         uint8_t c;
-        if (!f->on)
+        if (!f->on || f->front != front)
             continue;
         x = (int32_t)(f->x * k);
         y = (int32_t)(f->y * k);
         c = (uint8_t)(AU_LEAF + f->hue);
         if (k < 0.75f || f->d < 0.4f) {
-            r8_pset(s, x, y, c);
+            (front ? r8_pset : au_back_pset)(s, x, y, c);
             if (k < 0.75f && f->d > 0.7f)
-                r8_pset(s, x + 1, y, c);
+                (front ? r8_pset : au_back_pset)(s, x + 1, y, c);
         } else {                                  /* (its face turning: wide, then edge on) */
             float w = fm_sin_turns(f->ph * 2.0f), sz = 1.0f + 2.2f * f->d;
-            int32_t ww = (int32_t)(sz * (0.35f + 0.65f * fm_fabsf(w)) + 0.5f), hh = (int32_t)(sz * 0.8f + 0.5f), i2;
+            int32_t ww = (int32_t)(sz * (0.35f + 0.65f * fm_fabsf(w)) + 0.5f), hh = (int32_t)(sz * 0.8f + 0.5f), i2, j2;
             for (i2 = 0; i2 < hh; i2++)
-                r8_hspan(s, y + i2, x - ww / 2, x + (ww - ww / 2) - 1 + (i2 == 0), (uint8_t)(i2 ? c : AU_LEAF + ((f->hue + 2) & 7)));
+                for (j2 = -ww / 2; j2 <= ww - ww / 2 - 1 + (i2 == 0); j2++)
+                    (front ? r8_pset : au_back_pset)(s, x + j2, y + i2, (uint8_t)(i2 ? c : AU_LEAF + ((f->hue + 2) & 7)));
         }
     }
-    for (i = 0; i < AU_NRIP; i++)                  /* ripples: widening rings, fading */
+}
+static void au_ripples_draw(surf_t *s, float k)   /* ripples: widening rings, fading (behind the trees) */
+{
+    int i;
+    for (i = 0; i < AU_NRIP; i++)
         if (au_rp[i].t > 0.0f) {
-            float u = 1.0f - au_rp[i].t / 2.4f, r = (2.0f + 14.0f * u) * k;
-            r8_ring(s, au_rp[i].x * k, au_rp[i].y * k, r, r * 0.28f, (uint8_t)(AU_RIP + (int)(u * 2.9f)));
+            float u = 1.0f - au_rp[i].t / 2.4f, r = (2.0f + 14.0f * u) * k, ry = r * 0.28f;
+            int32_t j, n = 8 + (int32_t)(r * 7.0f);
+            n = n > 360 ? 360 : n;
+            for (j = 0; j < n; j++) {
+                float t = (float)j / (float)n;
+                au_back_pset(s, (int32_t)fm_floorf(au_rp[i].x * k + r * fm_sin_turns(t + 0.25f)),
+                             (int32_t)fm_floorf(au_rp[i].y * k + ry * fm_sin_turns(t)), (uint8_t)(AU_RIP + (int)(u * 2.9f)));
+            }
         }
 }
 
@@ -465,11 +499,11 @@ static void au_draw(void)
     if (au.kv[AK_ANIMAL] == SC_AN_LOON || au.kv[AK_ANIMAL] == SC_AN_ALL) {   /* the loon: low on the water */
         if (au.loon_dive <= 0.0f) {
             float lx = au.loon_x * k, ly = (AU_LAKE + 14.0f) * k;
-            r8_rect(s, (int32_t)(lx - 3.0f * k), (int32_t)ly, (int32_t)(7.0f * k + 1.0f), (int32_t)(1.6f * k + 1.0f), AU_LOON);
-            r8_rect(s, (int32_t)(lx + (au.loon_v > 0.0f ? 3.0f : -4.0f) * k), (int32_t)(ly - 2.0f * k), (int32_t)(k + 1.0f),
-                    (int32_t)(2.0f * k + 1.0f), AU_LOON);   /* (its head) */
-            r8_pset(s, (int32_t)(lx - k), (int32_t)ly, AU_LOON + 1);
-            r8_pset(s, (int32_t)(lx + k), (int32_t)ly, AU_LOON + 1);
+            au_back_rect(s, (int32_t)(lx - 3.0f * k), (int32_t)ly, (int32_t)(7.0f * k + 1.0f), (int32_t)(1.6f * k + 1.0f), AU_LOON);
+            au_back_rect(s, (int32_t)(lx + (au.loon_v > 0.0f ? 3.0f : -4.0f) * k), (int32_t)(ly - 2.0f * k), (int32_t)(k + 1.0f),
+                         (int32_t)(2.0f * k + 1.0f), AU_LOON);   /* (its head) */
+            au_back_pset(s, (int32_t)(lx - k), (int32_t)ly, AU_LOON + 1);
+            au_back_pset(s, (int32_t)(lx + k), (int32_t)ly, AU_LOON + 1);
         }
     }
     SC_PT(1);
@@ -478,12 +512,14 @@ static void au_draw(void)
             int arm = i & 1, n = (i + 1) / 2;
             float gx = au.geese_x + 5.0f * (float)n, gy = au.geese_y + (arm ? 3.0f : -3.0f) * (float)n * 0.9f;
             float fl = fm_sin_turns(au.t * 1.8f + (float)i * 0.3f);
-            r8_pset(s, (int32_t)(gx * k), (int32_t)(gy * k), AU_GOOSE);
-            r8_pset(s, (int32_t)((gx - 1.0f) * k), (int32_t)((gy + (fl > 0.0f ? -1.0f : 0.0f)) * k), AU_GOOSE);
-            r8_pset(s, (int32_t)((gx + 1.0f) * k), (int32_t)((gy + (fl > 0.0f ? -1.0f : 0.0f)) * k), AU_GOOSE);
+            au_back_pset(s, (int32_t)(gx * k), (int32_t)(gy * k), AU_GOOSE);
+            au_back_pset(s, (int32_t)((gx - 1.0f) * k), (int32_t)((gy + (fl > 0.0f ? -1.0f : 0.0f)) * k), AU_GOOSE);
+            au_back_pset(s, (int32_t)((gx + 1.0f) * k), (int32_t)((gy + (fl > 0.0f ? -1.0f : 0.0f)) * k), AU_GOOSE);
         }
     }
-    au_leaves_draw(s, k);
+    au_ripples_draw(s, k);
+    au_leaves_draw(s, k, 0);                      /* (behind the trees) */
+    au_leaves_draw(s, k, 1);                      /* (the trees' own: in front) */
     SC_PT(2);
     SC_PT(3);
 }
@@ -591,7 +627,7 @@ SC_SMALL static void au_enter(uint32_t seed, int16_t *kv)
     fm_part_patch(1, AU_TONE_SLOT[kv[AK_TONE] % AU_NTONE]);
     fm_part_patch(2, AU_DRONE_SLOT[kv[AK_DRONET] % 3]);
     fm_part_patch(3, ZN_MALLET);                      /* the geese's chime */
-    fm_part_patch(4, AU_PAD_SLOT[kv[AK_PAD] % 4]);
+    fm_part_patch(4, AU_PAD_SLOT[kv[AK_PAD] % AU_NPAD]);
     fm_part_patch(5, ZN_RIN);
     fm_part_patch(7, AU_BASS_SLOT[kv[AK_BASST] % 3]);
     fm_part_release(1, 3200);
@@ -784,7 +820,7 @@ SC_SMALL static void au_knob(int i, int32_t e)
         switch (i) {
         case AK_TONE: fm_part_patch(1, AU_TONE_SLOT[au.kv[i] % AU_NTONE]); break;
         case AK_MELODY: cd_melody(au.kv[i] == 1); break;
-        case AK_PAD: fm_part_patch(4, AU_PAD_SLOT[au.kv[i] % 4]); break;
+        case AK_PAD: fm_part_patch(4, AU_PAD_SLOT[au.kv[i] % AU_NPAD]); break;
         case AK_BASST:
             fm_part_patch(7, AU_BASS_SLOT[au.kv[i] % 3]);
             au.bass.cents = 1e9f;
@@ -828,7 +864,7 @@ SC_SMALL static void au_knob_text(int i, char *name, char *val)
     case AK_SPACE: itoa_u((uint32_t)proj.par[P_REVERB], val); break;
     case AK_AIRIS: copy_str(val, AIR[au.kv[i] & 3], 11); break;
     case AK_MELODY: copy_str(val, au.kv[i] ? "Loops" : "Free", 11); break;
-    case AK_PAD: copy_str(val, AU_PAD_NAME[au.kv[i] % 4], 11); break;
+    case AK_PAD: copy_str(val, AU_PAD_NAME[au.kv[i] % AU_NPAD], 11); break;
     case AK_BASST: copy_str(val, AU_BASS_NAME[au.kv[i] % 3], 11); break;
     case AK_DRONET: copy_str(val, AU_DRONE_NAME[au.kv[i] % 3], 11); break;
     case AK_NATURE: copy_str(val, AU_NAT_NAME[au.kv[i] % 6], 11); break;

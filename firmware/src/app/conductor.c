@@ -66,6 +66,30 @@ static const uint8_t CD_CHORDS[5][3] = {{0, 2, 4}, {0, 3, 4}, {1, 3, 0}, {2, 4, 
 #define CD_PHRYG 12
 static const uint8_t CD_STEPS[3][7] = {{0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10}, {0, 1, 3, 5, 7, 8, 10}};
 static const uint8_t CD_ROOT7[5] = {0, 3, 4, 5, 1};
+/* the Key page's progressions (proj.chord 2..): chords in turn, each a root (semitones over the tonic) and a kind
+ * (CQ_*), over Major (or Minor). A chord whose notes the scale lacks borrows them for its time: the scale note a
+ * half step away moves to it (bVII in Major, V's leading tone in Minor), so every note stays in the chord's world */
+enum { CQ_MAJ, CQ_MIN, CQ_DIM, CQ_DOM7, CQ_MAJ7, CQ_MIN7 };
+#define CH(r, q) (uint8_t)((r) | (q) << 4)
+#define CD_NPROG 10
+static const struct {
+    uint8_t n, minor, ch[12];
+} CD_PROGS[CD_NPROG] = {
+    {4, 0, {CH(0, CQ_MAJ), CH(7, CQ_MAJ), CH(9, CQ_MIN), CH(5, CQ_MAJ)}},                     /* Pop: I V vi IV */
+    {4, 0, {CH(9, CQ_MIN), CH(5, CQ_MAJ), CH(0, CQ_MAJ), CH(7, CQ_MAJ)}},                     /* Pop Alt: vi IV I V */
+    {3, 0, {CH(2, CQ_MIN7), CH(7, CQ_DOM7), CH(0, CQ_MAJ7)}},                                 /* Jazz: ii7 V7 I7 */
+    {12, 0, {CH(0, CQ_DOM7), CH(0, CQ_DOM7), CH(0, CQ_DOM7), CH(0, CQ_DOM7), CH(5, CQ_DOM7), CH(5, CQ_DOM7),
+             CH(0, CQ_DOM7), CH(0, CQ_DOM7), CH(7, CQ_DOM7), CH(5, CQ_DOM7), CH(0, CQ_DOM7), CH(7, CQ_DOM7)}},   /* Blues */
+    {4, 0, {CH(0, CQ_MAJ), CH(9, CQ_MIN), CH(5, CQ_MAJ), CH(7, CQ_MAJ)}},                     /* Doo-Wop: I vi IV V */
+    {4, 1, {CH(0, CQ_MIN), CH(10, CQ_MAJ), CH(8, CQ_MAJ), CH(7, CQ_MAJ)}},                    /* Andalusian: i VII VI V */
+    {3, 0, {CH(0, CQ_MAJ), CH(10, CQ_MAJ), CH(5, CQ_MAJ)}},                                   /* Modal: I bVII IV */
+    {8, 0, {CH(0, CQ_MAJ), CH(5, CQ_MAJ), CH(11, CQ_DIM), CH(4, CQ_MIN), CH(9, CQ_MIN), CH(2, CQ_MIN), CH(7, CQ_MAJ),
+            CH(0, CQ_MAJ)}},                                                                  /* Hotline */
+    {8, 0, {CH(0, CQ_MAJ), CH(7, CQ_MAJ), CH(9, CQ_MIN), CH(4, CQ_MIN), CH(5, CQ_MAJ), CH(0, CQ_MAJ), CH(5, CQ_MAJ),
+            CH(7, CQ_MAJ)}},                                                                  /* Pachelbel */
+    {4, 0, {CH(5, CQ_MAJ), CH(7, CQ_MAJ), CH(4, CQ_MIN), CH(9, CQ_MIN)}},                     /* Royal Road: IV V iii vi */
+};
+#undef CH
 
 static struct {
     float tokens, rate;                    /* notes available, notes a second */
@@ -114,6 +138,10 @@ static struct {
     int scale_cur, change_mode, dawns;     /* the drift's scale (the engine's for now), off/slow/often, dawns seen */
     int west;                              /* 0: a five-note scale (the engine's); 1..3: Major, Minor, Phrygian */
     int cmask_key, cmask;                  /* the chord's notes (a bit a degree), and what they were made for */
+    int pstep, pkey, proot, pmask;         /* a progression: its chord now; what the scale below was made for; the
+                                            * chord's root (a degree) and notes (a bit a degree) */
+    uint8_t steps[7];                      /* the seven-note scale now (a progression's borrowed notes in it) */
+    int prog_was;                          /* the progression last seen (a new one starts from its first chord) */
     int drone_wait;                        /* ms until the drone glides to a new key or scale (the engine's turn) */
     uint32_t light_since;                  /* Natural: since when the light's scale has differed (0: it does not) */
     int light_now;                         /* Natural just chosen: the light's scale at once */
@@ -147,15 +175,83 @@ static void cd_set_scale(int s)
     cd.west = s >= CD_MAJOR && s <= CD_PHRYG ? s - CD_MAJOR + 1 : 0;
     fm_set(P_SCALE, cd.west ? proj.par[P_SCALE] : s);
 }
-static int cd_nd(void) { return cd.west ? 7 : 5; }   /* notes an octave */
+static int cd_prog(void) { return proj.chord >= 2u && proj.chord < 2u + CD_NPROG ? (int)proj.chord - 1 : 0; }
+/* the seven-note scale in use: the Key page's or the mood's; or, under a progression, Major (Minor for its own) */
+static int cd_w(void) { return cd.west ? cd.west : cd_prog() ? (CD_PROGS[cd_prog() - 1].minor ? 2 : 1) : 0; }
+static int cd_nd(void) { return cd_w() ? 7 : 5; }   /* notes an octave */
+/* a progression's chord now: its notes (12 bits), the scale borrowing what it lacks, its root and notes as degrees */
+static void cd_prog_cur(void)
+{
+    static const uint8_t TRI[3][3] = {{0, 4, 7}, {0, 3, 7}, {0, 3, 6}};
+    int p = cd_prog(), w = cd_w(), key, c, r, q, t, pcs = 0, j, i, seventh;
+    if (!p || !w)
+        return;
+    key = p | w << 4 | cd.pstep << 8 | (int)proj.chord_type << 13;
+    if (key == cd.pkey)
+        return;
+    cd.pkey = key;
+    c = CD_PROGS[p - 1].ch[cd.pstep % CD_PROGS[p - 1].n];
+    r = c & 15;
+    q = c >> 4;
+    t = proj.chord_type <= 2u ? (int)proj.chord_type : 0;
+    seventh = q >= CQ_DOM7 || t == 2;
+    if (t == 1 && q < CQ_DOM7)                  /* Fifth: the root and its fifth */
+        pcs = 1 << r | 1 << ((r + (q == CQ_DIM ? 6 : 7)) % 12);
+    else {
+        const uint8_t *tr = TRI[q == CQ_DOM7 || q == CQ_MAJ7 ? CQ_MAJ : q == CQ_MIN7 ? CQ_MIN : q];
+        for (i = 0; i < 3; i++)
+            pcs |= 1 << ((r + tr[i]) % 12);
+        if (seventh)
+            pcs |= 1 << ((r + (q == CQ_MAJ7 || (q == CQ_MAJ && t == 2) ? 11 : 10)) % 12);
+    }
+    for (j = 0; j < 7; j++)
+        cd.steps[j] = CD_STEPS[w - 1][j];
+    for (i = 0; i < 12; i++) {                  /* a chord note the scale lacks: borrowed (a half step from its own) */
+        int has = 0;
+        if (!(pcs >> i & 1))
+            continue;
+        for (j = 0; j < 7; j++)
+            has |= cd.steps[j] == i;
+        if (!has) {                             /* (the degree it belongs to by name: B for Bb, G for G#; a tie, the
+                                                 * flat: Ab is A's) */
+            static const uint8_t REF[7] = {0, 2, 4, 5, 7, 9, 11};
+            int bj = -1, bd = 99;
+            for (j = 1; j < 7; j++) {
+                int d = REF[j] - i;
+                d = d < 0 ? -d : d;
+                if ((d < bd || (d == bd && REF[j] > i)) && !(pcs >> cd.steps[j] & 1)) {
+                    bd = d;
+                    bj = j;
+                }
+            }
+            if (bj > 0 && bd <= 1)
+                cd.steps[bj] = (uint8_t)i;
+        }
+    }
+    cd.proot = 0;
+    cd.pmask = 0;
+    for (j = 0; j < 7; j++) {
+        if (cd.steps[j] == r)
+            cd.proot = j;
+        if (pcs >> cd.steps[j] & 1)
+            cd.pmask |= 1 << j;
+    }
+    if (!cd.pmask)
+        cd.pmask = 1;
+}
 static int cd_drift(void) { return proj.drift < 2u ? proj.drift ^ 1u : 2; }   /* 0 off, 1 slow, 2 often */
 
 /* a note's pitch: white key k of the scale (beyond the 16 keys, by octaves: five notes an octave) */
 static float cd_cents(int white)
 {
     float o = 0.0f;
-    if (cd.west) {                             /* (seven notes an octave, over the instrument's first note) */
+    if (cd_w()) {                              /* (seven notes an octave, over the instrument's first note) */
         int d = white;
+        const uint8_t *st = CD_STEPS[cd_w() - 1];
+        if (cd_prog()) {
+            cd_prog_cur();
+            st = cd.steps;
+        }
         while (d >= 7) {
             d -= 7;
             o += 1200.0f;
@@ -164,7 +260,7 @@ static float cd_cents(int white)
             d += 7;
             o -= 1200.0f;
         }
-        return fm_key_cents(0) + 100.0f * (float)CD_STEPS[cd.west - 1][d] + o + cd_koff();
+        return fm_key_cents(0) + 100.0f * (float)st[d] + o + cd_koff();
     }
     while (white >= FM_NWHITE) {
         white -= 5;
@@ -176,7 +272,14 @@ static float cd_cents(int white)
     }
     return fm_key_cents(white) + o + cd_koff();
 }
-static int cd_root(void) { return cd.west ? CD_ROOT7[cd.chord] : CD_CHORDS[cd.chord][0]; }
+static int cd_root(void)
+{
+    if (cd_prog() && cd_w()) {
+        cd_prog_cur();
+        return cd.proot;
+    }
+    return cd.west ? CD_ROOT7[cd.chord] : CD_CHORDS[cd.chord][0];
+}
 /* the chord's notes, as the Key page's Chord asks (proj.chord_type): Triad (three), Fifth (the root and its fifth),
  * Seventh (the triad and a seventh). In a five-note scale the triad is the old table's; its fifth and seventh are
  * the scale's notes nearest 700 and 1000..1100 cents over the root */
@@ -184,6 +287,10 @@ static int cd_chord_mask(void)
 {
     int key = cd.chord | cd.west << 4 | (int)proj.chord_type << 8 | cd.scale_cur << 12, m = 0, r = cd_root(), t,
         nd = cd_nd(), i;
+    if (cd_prog()) {                           /* (a progression's chord) */
+        cd_prog_cur();
+        return cd.pmask;
+    }
     if (key == cd.cmask_key && cd.cmask)
         return cd.cmask;
     t = proj.chord_type <= 2u ? (int)proj.chord_type : 0;
@@ -456,7 +563,7 @@ static void cd_tune(int scale, float key_off)
 static void cd_dawn(void)
 {
     int j;
-    if (!cd.change_mode || !cd_drift() || (proj.key && proj.key <= 12u))
+    if (!cd.change_mode || !cd_drift() || (proj.key && proj.key <= 12u) || cd_prog())
         return;                               /* (no drift, or the Key page holds the key) */
     if (cd_drift() == 1 && ++cd.dawns % 3 != 0)
         return;
@@ -491,6 +598,7 @@ static void cd_init(uint32_t seed)
     cd.n = 10;
     cd.last_deg = -1;
     cd.chord = proj.chord ? 0 : (int)(seed % 5u);
+    cd.prog_was = cd_prog();
     cd.m_scale = -1;
     cd.echo_ms = 6000u + seed % 2500u;
     cd_motif_new();
@@ -927,8 +1035,13 @@ static void cd_step(uint32_t dt_ms)
     }
     cd.chord_left_ms -= (int)dt_ms;
     if (cd.chord_left_ms <= 0) {
-        cd.chord = proj.chord ? 0 : (cd.chord + 1 + (int)(sc_rnd() % 3u)) % 5;   /* (Held: the home chord) */
-        cd.chord_left_ms = 60000 + (int)(sc_rnd() % 120000u);
+        if (cd_prog()) {                      /* a progression: its next chord, every 10..28 s (Activity) */
+            cd.pstep = (cd.pstep + 1) % CD_PROGS[cd_prog() - 1].n;
+            cd.chord_left_ms = (int)((28000.0f - 18000.0f * cd.act) * (CD_PROGS[cd_prog() - 1].n > 8 ? 0.6f : 1.0f));
+        } else {
+            cd.chord = proj.chord ? 0 : (cd.chord + 1 + (int)(sc_rnd() % 3u)) % 5;   /* (Held: the home chord) */
+            cd.chord_left_ms = 60000 + (int)(sc_rnd() % 120000u);
+        }
         cd_drone_set(1);
         cd_motif_shift();
         if (cd.loops_on)
@@ -943,6 +1056,12 @@ static void cd_retune(void)
     int j;
     if (proj.chord)
         cd.chord = 0;
+    if (cd_prog() != cd.prog_was) {           /* (a new progression: from its start, soon) */
+        cd.pstep = 0;
+        cd.chord_left_ms = 1500;
+        cd.prog_was = cd_prog();
+    }
+    cd.pkey = -1;
     cd_tune(cd.m_scale, cd.m_key);
     for (j = 0; j < CD_NECHO; j++)
         cd.echo[j].at = 0;
