@@ -1227,7 +1227,7 @@ static void amb_fade_tick(uint32_t dt)
 static int amb_npage(void)
 {
     int n = 5, p, j;
-    for (p = 0; p < 2 && amb.sc && amb.sc->kt; p++)
+    for (p = 0; p < 3 && amb.sc && amb.sc->kt; p++)
         for (j = 0; j < 4; j++)
             if (amb.sc->kt[SC_EXT0 + p * 4 + j][1] > amb.sc->kt[SC_EXT0 + p * 4 + j][0]) {
                 n = 6 + p;
@@ -1911,8 +1911,17 @@ static void amb_overlay(int32_t sy, int32_t sh)
         cv_round(4, 178, 232, 58, 6, K_PANEL);
         int np = amb_npage(), tw = 235 / np;
         for (i = 0; i < np; i++) {                   /* the pages' tabs over the bar, the one shown lit */
-            static const char *const PAGE[SC_NPAGE] = {0, "Volume", "Nature", "Music", "Key", "Sound", "Wild"};
-            const char *pn = i ? PAGE[i] : amb.sc->name;
+            static const char *const PAGE[SC_NPAGE] = {0, "Volume", "Nature", "Music", "Key", "Sound", "Wild", "Pad"};
+            static const char *const SHORT[SC_NPAGE] = {0, "Vol", "Nat", "Mus", "Key", "Snd", "Wild", "Pad"};
+            char sn[5];
+            const char *pn = i ? (tw < 40 ? SHORT[i] : PAGE[i]) : amb.sc->name;
+            if (!i && tw < 40) {                     /* (many pages: the scene's name, its first three letters) */
+                sn[0] = pn[0];
+                sn[1] = pn[1];
+                sn[2] = pn[2];
+                sn[3] = 0;
+                pn = sn;
+            }
             int on = i == amb.page;
             cv_round(4 + i * tw, 161, tw - 2, 16, 4, on ? K_PANEL : K_BG);
             text_c(4 + i * tw + (tw - 2) / 2, 162, &FONT_XS, pn, on ? K_KOTO : K_DIM);

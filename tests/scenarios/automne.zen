@@ -6,7 +6,7 @@ wait 2500
 expect scene 1
 expect knob2 0
 expect part1 121
-expect npage 7
+expect npage 8
 expect textfit 0
 wav automne_natural.wav
 wait 60000

@@ -8,8 +8,8 @@ expect knob9 35
 expect knob12 55
 expect textfit 0
 expect flakes >5
-# seven pages: the scene's, Volume, Nature, Music, Key, Sound, Wild (as made: Aurora pad, Bass 35 Sub, Lake Ice)
-expect npage 7
+# eight pages: the scene's, Volume, Nature, Music, Key, Sound, Wild, Pad (as made: Aurora pad, Bass 35 Sub, Lake Ice)
+expect npage 8
 expect knob20 0
 expect knob21 35
 expect knob24 2

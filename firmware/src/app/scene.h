@@ -11,13 +11,13 @@
 static const char *const SC_WATER_NAME[FM_NWATER] = {"Bubbles", "Brook", "White", "Pink", "Deep", "Rain", "Trickle",
                                                      "Soft bubble", "Fire", "Lake Ice"};
 
-#define SC_NKNOB 28                         /* (a scene's first 16: four pages, kept by mood; 16..19 the Key page;
-                                             * 20..27 a scene's own extra pages, Sound and Wild, kept by scene: ui.c) */
-#define SC_NPAGE 7                          /* (the scene's, Volume, Nature, Music; Key, every scene's; then Sound and
-                                             * Wild, if the scene has them: their knobs in its table) */
+#define SC_NKNOB 32                         /* (a scene's first 16: four pages, kept by mood; 16..19 the Key page;
+                                             * 20..31 a scene's own extra pages, Sound, Wild, Pad, kept by scene: ui.c) */
+#define SC_NPAGE 8                          /* (the scene's, Volume, Nature, Music; Key, every scene's; then Sound, Wild
+                                             * and Pad, if the scene has them: their knobs in its table) */
 #define SC_KEY0 16
 #define SC_EXT0 20
-#define SC_NEXT 8
+#define SC_NEXT 12
 #define SC_NUSED 16
 #define SC_MOOD_NATURAL 0                   /* the Mood knob: 0 Natural (the scene's own day or night, the
                                              * default), then a scene's own, each holding its time. Every mood keeps the player's tweaks (ui.c amb_mood_*) */

@@ -1,0 +1,77 @@
+# the Pad page (FX's eighth): Pad Mode (Swells, Held), Voicing (Close, Wide), Pad Octave (Low, Mid, High), Rests
+# (On, Off). A swell plays every note of the chord sounding; Held keeps the chord under everything (instead of the
+# drone), a new one fading in as the chord moves
+wait 2300
+expect scene 0
+expect npage 8
+expect knob28 0
+expect knob31 0
+expect droneon 1
+expect padon 0
+# a black key: the whole chord (three notes, a triad)
+tapkey b4
+wait 300
+expect voice48 1
+expect voice49 1
+expect voice50 1
+expect voice51 0
+# Seventh (Key page's Chord): four
+tap FX
+tap FX
+tap FX
+tap FX
+tap FX
+spin K3 2
+wait 300
+tapkey b2
+wait 300
+expect voice51 1
+expect voice52 1
+expect voice53 1
+expect voice54 1
+# Held (CC 44): the chord's four notes held, the drone gone; a progression moves it
+midi B0 2C 7F
+wait 1000
+expect knob28 1
+expect padon 4
+expect droneon 0
+expect voice88 >-1
+tap FX
+tap FX
+tap FX
+tap FX
+tap FX
+spin K4 2
+wait 2500
+expect pstep 1
+wav pad_held.wav
+wait 60000
+wavstop
+expect padon 4
+expect nvoices <13
+# Wide, Low (CC 45, 46)
+midi B0 2D 7F
+midi B0 2E 00
+wait 1000
+expect knob29 1
+expect knob30 0
+expect padon 4
+# Rests off (CC 47): the notes never rest
+midi B0 2F 7F
+wait 300
+expect norests 1
+wait 600000
+expect quiets 0
+# back to Swells: the drone again, the held chord let go
+midi B0 2C 00
+wait 3000
+expect padon 0
+expect droneon 1
+# kept with the scene, across Automne and back
+midi C0 01 00
+wait 2500
+expect knob28 0
+midi C0 00 00
+wait 2500
+expect knob31 1
+expect norests 1

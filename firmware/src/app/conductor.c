@@ -142,6 +142,10 @@ static struct {
                                             * chord's root (a degree) and notes (a bit a degree) */
     uint8_t steps[7];                      /* the seven-note scale now (a progression's borrowed notes in it) */
     int prog_was;                          /* the progression last seen (a new one starts from its first chord) */
+    int no_rests;                          /* the Pad page's Rests Off: the notes never rest */
+    int pad_mode, pad_wide, pad_oct;       /* the Pad page: 0 swells, 1 held; close or wide; low, mid, high */
+    int pad_sw_n, pad_bank, pad_on, pad_n, pad_check;   /* swell voices used; the held chord's bank, notes, next look */
+    float pad_c[4];                        /* the held chord's notes sounding (cents) */
     int drone_wait;                        /* ms until the drone glides to a new key or scale (the engine's turn) */
     uint32_t light_since;                  /* Natural: since when the light's scale has differed (0: it does not) */
     int light_now;                         /* Natural just chosen: the light's scale at once */
@@ -948,10 +952,96 @@ static void cd_chime(float pos, int n, float strength)
 }
 
 /* the conductor's time moves on: tokens refill, runs play, the harmony drifts */
+/* ------------------------------------------------------------------------------------------------- the pad ---
+ * The pad (part 4) plays the chord sounding now, every note of it (three, two for Fifth, four for Seventh), close
+ * (in one octave) or wide (every other note an octave up): as a swell (a scene's event, a black key) or, held, as
+ * a bed under everything, the old chord fading as the new one comes in. Held takes the drone's place (the FM-1 has
+ * twelve voices: both would steal from the notes) */
+#define CD_PADSW (FM_VOICE_ID + 48)           /* swells: + 48 .. 55 */
+#define CD_PADH (FM_VOICE_ID + 88)            /* held: + 88 .. 95, two banks of four */
+static int cd_chord_notes(int k0, int *out)  /* the chord's notes from the first one at or above white key k0 */
+{
+    int m = cd_chord_mask(), cnt = 0, k = k0, n, g;
+    for (; m; m >>= 1)
+        cnt += m & 1;
+    cnt = cnt > 4 ? 4 : cnt < 1 ? 1 : cnt;
+    for (g = 0; g < 14 && !cd_in_chord(k); g++)
+        k++;
+    for (n = 0; n < cnt; n++) {
+        out[n] = k;
+        for (g = 0, k++; g < 14 && !cd_in_chord(k); g++)
+            k++;
+    }
+    if (cd.pad_wide)                          /* (wide: every other note an octave up) */
+        for (n = 1; n < cnt; n += 2)
+            out[n] += cd_nd();
+    return cnt;
+}
+static int cd_pad_base(void) { return cd.lo - 2 + (cd.pad_oct - 1) * cd_nd(); }
+/* a swell of the chord: from white key k0 up (a black key's place), or (k0 < -50) where the Pad page puts it */
+static void cd_swell_chord(int k0, int vel, float pos, int dur_ms)
+{
+    int k[4], n = cd_chord_notes(k0 < -50 ? cd_pad_base() : k0, k), i;
+    for (i = 0; i < n; i++)
+        fm_voice(CD_PADSW + (cd.pad_sw_n++ & 7), 4, cd_cents(k[i]), i ? vel * 3 / 4 : vel,
+                 cd_pan(fm_clampf(pos + 0.12f * (float)i - 0.12f, 0.0f, 1.0f)), dur_ms - 250 * i);
+}
+static void cd_pad_off(void)
+{
+    int i;
+    if (cd.pad_on)
+        for (i = 0; i < 4; i++)
+            fm_voice_off(CD_PADH + cd.pad_bank * 4 + i);
+    cd.pad_on = 0;
+}
+static void cd_pad_set(int mode, int wide, int oct)   /* the Pad page turned */
+{
+    cd.pad_wide = wide ? 1 : 0;
+    cd.pad_oct = oct < 0 ? 0 : oct > 2 ? 2 : oct;
+    if (mode != cd.pad_mode) {
+        cd.pad_mode = mode ? 1 : 0;
+        if (!cd.pad_mode)
+            cd_pad_off();
+        cd_drone(!cd.pad_mode);               /* (held: the bed instead of the drone) */
+        fm_part_keep(4, cd.pad_mode);
+    }
+    cd.pad_check = 0;
+    cd.pad_n = -1;                            /* (look again now) */
+}
+static void cd_pad_step(uint32_t dt_ms)      /* held: the chord sounding, a new one when it changes */
+{
+    int k[4], n, i, same;
+    float c[4];
+    if (!cd.pad_mode)
+        return;
+    cd.pad_check -= (int)dt_ms;
+    if (cd.pad_check > 0)
+        return;
+    cd.pad_check = 250;
+    n = cd_chord_notes(cd_pad_base(), k);
+    same = cd.pad_on && n == cd.pad_n;
+    for (i = 0; i < n; i++) {
+        c[i] = cd_cents(k[i]);
+        if (same && fm_fabsf(c[i] - cd.pad_c[i]) > 1.0f)
+            same = 0;
+    }
+    if (same)
+        return;
+    cd_pad_off();
+    cd.pad_bank ^= 1;
+    for (i = 0; i < n; i++) {
+        fm_voice(CD_PADH + cd.pad_bank * 4 + i, 4, c[i], i ? 56 : 66, cd_pan(0.3f + 0.4f * (float)i / (float)(n > 1 ? n - 1 : 1)), 0);
+        cd.pad_c[i] = c[i];
+    }
+    cd.pad_n = n;
+    cd.pad_on = 1;
+}
+
 static void cd_step(uint32_t dt_ms)
 {
     int j;
     cd.now_ms += dt_ms;
+    cd_pad_step(dt_ms);
     {   /* the arc, the rests, the loops' clock */
         float dt = (float)dt_ms * 0.001f;
         cd.arc_ph += dt / cd.arc_per;
@@ -964,7 +1054,7 @@ static void cd_step(uint32_t dt_ms)
                                 0.0f, 1.0f);
         if (cd.quiet_left > 0.0f)
             cd.quiet_left -= dt;
-        else if ((cd.quiet_next -= dt) <= 0.0f) {
+        else if ((cd.quiet_next -= dt) <= 0.0f && !cd.no_rests) {
             cd.quiet_left = 8.0f + 10.0f * sc_frand();
             cd.quiet_next = 240.0f + 240.0f * (1.0f - cd.rest_amt) * sc_frand() + 30.0f;
             cd.quiets++;
@@ -1076,6 +1166,9 @@ static void cd_stop(void)
     fm_set(P_SCALE, proj.par[P_SCALE]);       /* the instrument's scale, whatever the drift did */
     cd.drone_on = 0;
     fm_part_keep(2, 0);
+    fm_part_keep(4, 0);
+    cd.pad_on = 0;
+    cd.pad_mode = 0;
     fm_voice_all_off();                       /* every scene note, whoever started it: one command (96 would flood
                                                * the engine's queue when a scene leaves and the next one enters) */
     for (i = 0; i < CD_NRUN; i++)

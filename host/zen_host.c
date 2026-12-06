@@ -722,7 +722,13 @@ static int expect(const char *what, const char *val)
         int m = cd_chord_mask();
         for (got = 0; m; m >>= 1)
             got += m & 1;
-    } else if (!strcmp(what, "pstep"))            /* a progression's chord now (its place), its root (a degree) */
+    } else if (!strcmp(what, "padon"))            /* the held pad sounding: its notes (0: none); the drone on */
+        got = cd.pad_on ? cd.pad_n : 0;
+    else if (!strcmp(what, "droneon"))
+        got = cd.drone_on;
+    else if (!strcmp(what, "norests"))
+        got = cd.no_rests;
+    else if (!strcmp(what, "pstep"))            /* a progression's chord now (its place), its root (a degree) */
         got = cd.pstep;
     else if (!strcmp(what, "proot"))
         got = cd_root();

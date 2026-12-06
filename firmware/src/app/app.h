@@ -38,7 +38,7 @@ typedef struct {
     uint8_t tweak[4];                    /* bit m: scene's mood m has the player's tweaks (mk), else as it was made */
     uint8_t mk[4][5][16];                /* each scene's moods' knobs as the player left them (each 0..255) */
     uint32_t save_seq;                   /* counts every save: at boot the newest of the journal and OBJ_PROJ wins */
-    uint8_t ext[4][8];                   /* each scene's extra pages' knobs (Sound, Wild), value + 1 (0: as made). After
+    uint8_t ext[4][12];                  /* each scene's extra pages' knobs (Sound, Wild, Pad), value + 1 (0: as made). After
                                           * save_seq: an older, shorter project loads with zeros here */
 } project_t;
 
