@@ -64,7 +64,7 @@ expect scene 2
 spin PRESET 1
 wait 1000
 expect scene 3
-expect part1 111
+expect part1 116
 spin PRESET 1
 wait 1000
 expect scene 0

@@ -14,6 +14,12 @@ expect knob9 35
 expect knob12 55
 expect textfit 0
 expect flakes >5
+# seven pages: the scene's, Volume, Nature, Music, Key, Sound, Wild (as made: Aurora pad, Bass 35 Sub, Lake Ice)
+expect npage 7
+expect knob20 0
+expect knob21 35
+expect knob24 2
+expect knob25 40
 wav boreal_natural.wav
 wait 60000
 wavstop
@@ -40,6 +46,62 @@ tapkey b10
 wait 3000
 shot boreal_keys.png
 expect bogusts >0
+# the bass drone: under it all, on the chord's root
+expect basses >0
+expect voice56 >-1
+# the Sound page (FX six times: past Key): Pad to Abyss, Bass Type to Growl
+tap FX
+tap FX
+tap FX
+tap FX
+tap FX
+tap FX
+expect page 5
+spin K1 1
+expect knob20 1
+spin K3 2
+expect knob22 2
+wav boreal_abyss_growl.wav
+wait 40000
+wavstop
+shot boreal_soundpage.png
+# the Wild page: Fire, louder; owls often (the bar has gone: FX from the first page again, seven)
+tap FX
+tap FX
+tap FX
+tap FX
+tap FX
+tap FX
+tap FX
+expect page 6
+spin K1 -1
+expect knob24 1
+spin K2 20
+expect knob25 60
+spin K3 60
+expect knob26 85
+wav boreal_fire.wav
+wait 60000
+wavstop
+expect owls2 >0
+shot boreal_wildpage.png
+# kept across a scene change and back (by scene, not by mood)
+midi C0 00 00
+wait 2500
+expect npage 5
+midi C0 03 00
+wait 2500
+expect knob20 1
+expect knob24 1
+# CC 36..43: the Sound and Wild pages by value (36 Pad, 40 Nature)
+midi B0 24 00
+midi B0 28 7F
+wait 200
+expect knob20 0
+expect knob24 5
+midi B0 28 30
+wait 200
+expect knob24 2
 # the Storm: snow, wind, the sky closing
 turn ALGO 1
 wait 60000

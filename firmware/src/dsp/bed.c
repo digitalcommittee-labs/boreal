@@ -85,6 +85,17 @@ static struct {
     float mur1, mur2, mur_walk;
     float pk[2][3], br[2], brh[2];                  /* pink (Kellet, three poles a side); brown and its low cut */
     float tr_f, tr_flut, tr_ph;                     /* the trickle: its flow's band, flutter */
+    struct {                                        /* the fire's crackles: a short burst of noise in a band */
+        float g, dg, f, pl, pr;
+        int32_t left;
+        svf_t s;
+    } crk[6];
+    float fi_l1, fi_l2, fi_r1, fi_r2, fi_walk;      /* the fire's soft roar (low-passed noise), breathing */
+    struct {                                        /* the lake ice: a "pew" (a falling chirp) or a boom */
+        float ph, f, fm, g, dg, pl, pr;
+        int32_t left, wait;
+    } ice[4];
+    int32_t ice_next;                               /* blocks to the next sound from the ice */
     svf_t tr_s[2];
     struct {                                        /* the frogs' recorded calls (one-shots) */
         const uint8_t *data;
@@ -413,6 +424,51 @@ static void bed_control(void)
             bed.tr_ph -= 1.0f;
         bed.tr_flut = 0.75f + 0.25f * fm_sin_turns(bed.tr_ph) + 0.1f * noise2();
     }
+    if (bed.level[BED_STREAM] > 1e-4f && bed.style[BED_STREAM] == FM_WATER_FIRE) {   /* the fire: its crackles,
+                                                     * in little clusters, and a pop now and then (the amount: livelier) */
+        float rate = 4.0f + 14.0f * bed.mod[BED_STREAM];
+        int n = 0;
+        bed.fi_walk += noise2() * 0.03f - bed.fi_walk * 0.004f;
+        while (n < 3 && urand() < rate * (float)BLK / FM_SR * (n ? 0.55f : 1.0f)) {
+            for (i = 0; i < 6; i++)
+                if (bed.crk[i].left <= 0) {
+                    float p = 0.25f + 0.5f * urand(), pop = urand() < 0.12f;
+                    bed.crk[i].g = pop ? 0.9f + 0.6f * urand() : 0.2f + 0.6f * urand() * urand();
+                    bed.crk[i].left = (int32_t)((pop ? 0.012f : 0.0015f + 0.004f * urand()) * FM_SR);
+                    bed.crk[i].dg = fm_expf(-(pop ? 300.0f : 900.0f) / FM_SR);
+                    bed.crk[i].f = svf_f(pop ? 700.0f + 900.0f * urand() : 1500.0f + 4000.0f * urand());
+                    bed.crk[i].pl = 1.41421356f * fm_sin_turns(0.25f - 0.25f * p);
+                    bed.crk[i].pr = 1.41421356f * fm_sin_turns(0.25f * p);
+                    break;
+                }
+            n++;
+        }
+    }
+    if (bed.level[BED_STREAM] > 1e-4f && bed.style[BED_STREAM] == FM_WATER_ICE && --bed.ice_next <= 0) {
+        /* the lake ice: every 3..14 s, a "pew" (a crack running across the ice: a chirp falling fast from a few kHz,
+         * one or two following it softer, the far shore's) or, one time in four, a deep boom */
+        const float BPS = FM_SR / (float)BLK;
+        int boom = urand() < 0.25f, j, n = boom ? 1 : 1 + (urand() < 0.6f) + (urand() < 0.3f);
+        float p = urand();
+        bed.ice_next = (int32_t)((3.0f + 11.0f * urand()) * BPS);
+        for (j = 0; j < n; j++)
+            for (i = 0; i < 4; i++)
+                if (bed.ice[i].left <= 0) {
+                    float len = boom ? 1.6f : 0.35f + 0.5f * urand(), f0 = boom ? 55.0f + 25.0f * urand()
+                                                                                 : 2200.0f + 2600.0f * urand(),
+                          f1 = boom ? f0 * 0.8f : 180.0f + 160.0f * urand(), q = fm_clampf(p + 0.15f * (float)j * (urand() - 0.5f), 0.0f, 1.0f);
+                    bed.ice[i].ph = 0.0f;
+                    bed.ice[i].f = f0 / FM_SR;
+                    bed.ice[i].fm = fm_expf(fm_logf(f1 / f0) / (len * FM_SR));   /* (a sample's fall: f0 to f1 over len) */
+                    bed.ice[i].g = (boom ? 1.0f : 0.55f) * (j ? 0.45f / (float)j : 1.0f);
+                    bed.ice[i].dg = fm_expf(-4.6f / (len * FM_SR));
+                    bed.ice[i].left = (int32_t)(len * FM_SR);
+                    bed.ice[i].wait = (int32_t)((float)j * (0.1f + 0.15f * urand()) * FM_SR);   /* (an echo: a little after) */
+                    bed.ice[i].pl = 1.41421356f * fm_sin_turns(0.25f - 0.25f * q);
+                    bed.ice[i].pr = 1.41421356f * fm_sin_turns(0.25f * q);
+                    break;
+                }
+    }
     if (bed.level[BED_STREAM] > 1e-4f && (bed.style[BED_STREAM] == FM_WATER_BUBBLES || bed.style[BED_STREAM] == FM_WATER_SLOW)) {
         int slow = bed.style[BED_STREAM] == FM_WATER_SLOW;           /* bubbles: start some */
         float rate = slow ? 0.8f : 45.0f + 140.0f * bed.mod[BED_STREAM];   /* a second */
@@ -632,6 +688,50 @@ static void bed_render(float *ml, float *mr)
                 b->g *= b->dg;
                 ml[k] += y * b->pl;
                 mr[k] += y * b->pr;
+            }
+        }
+    }
+    if (ls > 1e-4f && bed.style[BED_STREAM] == FM_WATER_FIRE) {   /* the fire: a soft breathing roar, the crackles */
+        float g = ls * 0.11f * (0.8f + 0.4f * bed.fi_walk), gc = ls * 0.5f;
+        for (k = 0; k < BLK; k++) {
+            bed.fi_l1 += 0.04f * (noise1() - bed.fi_l1);     /* (~280 Hz, two poles: the flames' rush) */
+            bed.fi_l2 += 0.04f * (bed.fi_l1 - bed.fi_l2);
+            bed.fi_r1 += 0.04f * (noise2() - bed.fi_r1);
+            bed.fi_r2 += 0.04f * (bed.fi_r1 - bed.fi_r2);
+            ml[k] += g * bed.fi_l2 * 4.0f;
+            mr[k] += g * bed.fi_r2 * 4.0f;
+        }
+        for (i = 0; i < 6; i++) {
+            if (bed.crk[i].left <= 0)
+                continue;
+            for (k = 0; k < BLK && bed.crk[i].left > 0; k++, bed.crk[i].left--) {
+                float y = gc * bed.crk[i].g * svf_bp(&bed.crk[i].s, noise1(), bed.crk[i].f, 0.7f);
+                bed.crk[i].g *= bed.crk[i].dg;
+                ml[k] += y * bed.crk[i].pl;
+                mr[k] += y * bed.crk[i].pr;
+            }
+        }
+    }
+    if (ls > 1e-4f && bed.style[BED_STREAM] == FM_WATER_ICE) {   /* the lake ice: its pews and booms */
+        float g = ls * 0.3f;
+        for (i = 0; i < 4; i++) {
+            if (bed.ice[i].left <= 0)
+                continue;
+            for (k = 0; k < BLK && bed.ice[i].left > 0; k++) {
+                float y;
+                if (bed.ice[i].wait > 0) {
+                    bed.ice[i].wait--;
+                    continue;
+                }
+                y = g * bed.ice[i].g * fm_sin_turns(bed.ice[i].ph);
+                bed.ice[i].ph += bed.ice[i].f;
+                if (bed.ice[i].ph >= 1.0f)
+                    bed.ice[i].ph -= 1.0f;
+                bed.ice[i].f *= bed.ice[i].fm;
+                bed.ice[i].g *= bed.ice[i].dg;
+                bed.ice[i].left--;
+                ml[k] += y * bed.ice[i].pl;
+                mr[k] += y * bed.ice[i].pr;
             }
         }
     }

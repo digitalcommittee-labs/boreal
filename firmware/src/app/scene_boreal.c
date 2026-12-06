@@ -13,6 +13,9 @@
  *   MIX: Notes, Drone, Air, Aurora (the swells' level)
  *   NATURE: Lights (how active the northern lights are), Gusts (how often the wind gusts), Air Type, Snowfall
  *   MUSIC: Echo, Warmth, Phrases (Free, Loops), Tide
+ *   SOUND: Pad (Aurora, Abyss, Glass, Soft: the swells' sound), Bass (a low drone under it all: its level, 0 off),
+ *          Bass Type (Sub, Pulse, Growl), Drone (Dark, Deep, Soft)
+ *   WILD: Nature (Off, Fire, Lake Ice, Brook, Trickle, Deep), Nature Vol, Owl (how often an owl calls; 0 never)
  *   White keys  a note at once, and the lights flare above where the key is across the lake
  *   Black keys  a swell each, low to high, a curtain surging with it; the top one: a gust of wind
  *
@@ -31,7 +34,7 @@
 #define BO_NTONE 5
 #define BO_SOUND 1
 #define BO_DARK 80                              /* the panel's dark curve (as Hotaru's night) */
-#define BO_ID_SWELL (FM_VOICE_ID + 48)          /* the aurora's swells: + 48 .. 51 */
+#define BO_ID_SWELL (FM_VOICE_ID + 48)          /* the aurora's swells: + 48 .. 53 (a note and its chord tone, three) */
 enum { BO_SKY = 0, BO_GRN = 64, BO_VIO = 80, BO_STW = 88, BO_SHOOT = 94, BO_MTN = 98, BO_TREE = 104, BO_LAKE = 110,
        BO_SNOW = 118, BO_CABIN = 130, BO_FLK = 138, BO_SPARK = 142, BO_SMOKE = 146, BO_REFL = 150 };
 /* BO_SKY 64 (dithered between), the aurora 16 greens + 8 violets (its upper edge), stars 6, a shooting star 4,
@@ -40,14 +43,30 @@ enum { BO_SKY = 0, BO_GRN = 64, BO_VIO = 80, BO_STW = 88, BO_SHOOT = 94, BO_MTN 
  * lights' reflection on the ice 8 */
 
 enum { BK_MOOD, BK_ACT, BK_TONE, BK_SPACE, BK_NOTES, BK_DRONE, BK_AIR, BK_AURORA, BK_AIRIS, BK_SNOW, BK_ECHO,
-       BK_DEPTH, BK_LIGHTS, BK_GUSTS, BK_MELODY, BK_ARC };
+       BK_DEPTH, BK_LIGHTS, BK_GUSTS, BK_MELODY, BK_ARC,
+       BK_PAD = SC_EXT0, BK_BASS, BK_BASST, BK_DRONET, BK_NATURE, BK_NATVOL, BK_OWL };
 static const int16_t BO_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default; SPACE is the reverb (P_REVERB) */
     {0, 4, 1, 0}, {0, 100, 1, 30}, {0, BO_NTONE - 1, 1, 0}, {0, 0, 0, 0},     /* Mood, Activity, Instrument, Space */
     {0, 100, 1, 50}, {0, 100, 1, 40}, {0, 100, 1, 25}, {0, 100, 1, 45},       /* Notes, Drone, Air, Aurora */
     {0, 3, 1, FM_AIR_BREEZE_SYNTH}, {0, 100, 1, 35}, {0, 100, 1, 50}, {0, 100, 1, 10},   /* Air Type, Snowfall,
                                                                                * Echo, Warmth */
     {0, 100, 1, 55}, {0, 100, 1, 30}, {0, 1, 1, 0}, {0, 100, 1, 50},          /* Lights, Gusts, Phrases, Tide */
+    {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (the Key page: the glue's) */
+    {0, 3, 1, 0}, {0, 100, 1, 35}, {0, 2, 1, 0}, {0, 2, 1, 0},                /* Sound: Pad, Bass, Bass Type, Drone */
+    {0, 5, 1, 2}, {0, 100, 1, 40}, {0, 100, 1, 25}, {0, 0, 0, 0},             /* Wild: Nature (Lake Ice), Nature Vol,
+                                                                               * Owl */
 };
+#define BO_NPAD 4
+static const uint8_t BO_PAD_SLOT[BO_NPAD] = {ZN_AURORA, ZN_ABYSS, ZN_GLASS_PAD, ZN_SOFT_SWELL};
+static const char *const BO_PAD_NAME[BO_NPAD] = {"Aurora", "Abyss", "Glass", "Soft"};
+static const uint8_t BO_BASS_SLOT[3] = {ZN_SUB_BASS, ZN_PULSE_BASS, ZN_GROWL_BASS};
+static const char *const BO_BASS_NAME[3] = {"Sub", "Pulse", "Growl"};
+static const uint8_t BO_DRONE_SLOT[3] = {ZN_DARK_DRONE, ZN_DEEP_PAD, ZN_SOFT_PAD};
+static const char *const BO_DRONE_NAME[3] = {"Dark", "Deep", "Soft"};
+#define BO_NNAT 6
+static const int8_t BO_NAT_STYLE[BO_NNAT] = {-1, FM_WATER_FIRE, FM_WATER_ICE, FM_WATER_BROOK, FM_WATER_TRICKLE, FM_WATER_DEEP};
+static const char *const BO_NAT_NAME[BO_NNAT] = {"Off", "Fire", "Lake Ice", "Brook", "Trickle", "Deep"};
+#define BO_ID_BASS (FM_VOICE_ID + 56)           /* the bass drone: + 56, 57 (one fading as the other comes in) */
 #define BO_NMOOD 5
 static const char *const BO_MOOD_NAME[BO_NMOOD] = {"Natural", "First Snow", "Aurora", "Storm", "Polar Night"};
 static const float BO_MOOD_NIGHT[BO_NMOOD] = {-1.0f, 0.1f, 0.45f, 0.35f, 0.5f};
@@ -107,7 +126,12 @@ static struct {
         float x, y, vx, vy, t;                  /* a shooting star: its head, velocity, age (s); t < 0: none */
     } star;
     int depth_sent, wind_sent, swell_n;
-    uint32_t landed, surges, gusts, stars, keys, swells;
+    uint32_t landed, surges, gusts, stars, keys, swells, owls, basses;
+    float owl_next;
+    struct {
+        int on, bank;
+        float cents;                            /* its note, sounding */
+    } bass;
 } bo;
 
 static float bo_scale(void) { return (float)r8_fb.w / 240.0f; }
@@ -356,13 +380,21 @@ static float bo_lights(void)                      /* how much light the night al
     return (float)bo.kv[BK_LIGHTS] * 0.01f * nf * (1.0f - 0.9f * bo.cloud);
 }
 /* a swell: a chord tone low in the range (an octave under the notes), long, on the aurora's part */
+static void bo_swell_note(int k, int vel, float pos)   /* a swell: the note, and the chord tone above it, softer */
+{
+    int j = k + 1, n = bo.swell_n++ % 3;
+    while (!cd_in_chord(j) && j < k + 4)
+        j++;
+    fm_voice(BO_ID_SWELL + 2 * n, 4, cd_cents(k), vel, cd_pan(pos), 7000);
+    fm_voice(BO_ID_SWELL + 2 * n + 1, 4, cd_cents(j), vel * 3 / 5, cd_pan(fm_clampf(pos + 0.15f, 0.0f, 1.0f)), 6500);
+    bo.swells++;
+}
 static void bo_swell_at(int k, float pos, float st)
 {
     int vel = 40 + (int)(60.0f * fm_clampf(st, 0.0f, 1.0f));
     while (!cd_in_chord(k) && k > 0)
         k--;
-    fm_voice(BO_ID_SWELL + (bo.swell_n++ & 3), 4, cd_cents(k), vel, cd_pan(pos), 7000);
-    bo.swells++;
+    bo_swell_note(k, vel, pos);
 }
 static void bo_surge(int i, float st)
 {
@@ -644,11 +676,50 @@ static void bo_draw(void)
 }
 
 /* -------------------------------------------------------------------------------------------- the sound --- */
+static void bo_nature(void)                     /* the Wild page's sound: one of the stream bed's, at its level */
+{
+    int st = BO_NAT_STYLE[bo.kv[BK_NATURE] % BO_NNAT];
+    if (st < 0 || !bo.kv[BK_NATVOL]) {
+        fm_bed(FM_BED_STREAM, 0);
+        return;
+    }
+    fm_bed_style(FM_BED_STREAM, st);
+    fm_bed_mod(FM_BED_STREAM, 30);
+    fm_bed(FM_BED_STREAM, bo.kv[BK_NATVOL]);
+}
+/* the bass drone: the chord's root, low (41..73 Hz: under everything; the FM-1's speaker hears only Growl's upper
+ * partials, a sound system or headphones the rest); when the chord or the key moves, the new note comes in as the
+ * old one fades (part 7's long release), never a slide */
+static void bo_bass_step(void)
+{
+    float c;
+    if (!bo.kv[BK_BASS]) {
+        if (bo.bass.on)
+            fm_voice_off(BO_ID_BASS + bo.bass.bank);
+        bo.bass.on = 0;
+        return;
+    }
+    c = cd_cents(CD_CHORDS[cd.chord][0]);
+    while (c > -2900.0f)                          /* (73 Hz: cents from A4 440) */
+        c -= 1200.0f;
+    while (c < -4100.0f)                          /* (41 Hz) */
+        c += 1200.0f;
+    if (bo.bass.on && fm_fabsf(c - bo.bass.cents) < 1.0f)
+        return;
+    if (bo.bass.on)
+        fm_voice_off(BO_ID_BASS + bo.bass.bank);
+    bo.bass.bank ^= 1;
+    bo.bass.on = 1;
+    bo.bass.cents = c;
+    fm_voice(BO_ID_BASS + bo.bass.bank, 7, c, 100, 64, 0);
+    bo.basses++;
+}
 static void bo_mix_levels(void)
 {
     fm_part_level(1, bo.kv[BK_NOTES]);
     fm_part_level(3, bo.kv[BK_NOTES]);                /* (a shooting star's chime) */
     fm_part_level(4, bo.kv[BK_AURORA]);
+    fm_part_level(7, bo.kv[BK_BASS]);
     cd_drone_level(bo.kv[BK_DRONE]);
     fm_bed(FM_BED_WIND, bo.kv[BK_AIR]);
 }
@@ -716,21 +787,25 @@ SC_SMALL static void bo_enter(uint32_t seed, int16_t *kv)
         cd_tune(BO_MOOD_SCALE[m], BO_MOOD_KEY[m]);
     cd_range(BO_KLO, BO_KN);
     fm_part_patch(1, BO_TONE_SLOT[kv[BK_TONE] % BO_NTONE]);
-    fm_part_patch(2, ZN_DARK_DRONE);                  /* the drone */
+    fm_part_patch(2, BO_DRONE_SLOT[kv[BK_DRONET] % 3]);   /* the drone */
     fm_part_patch(3, ZN_FURIN);                       /* a shooting star's chime */
-    fm_part_patch(4, ZN_AURORA);                      /* the lights' swells */
+    fm_part_patch(4, BO_PAD_SLOT[kv[BK_PAD] % BO_NPAD]);   /* the lights' swells */
+    fm_part_patch(7, BO_BASS_SLOT[kv[BK_BASST] % 3]);   /* the bass drone */
+    fm_part_release(7, 7000);
+    fm_part_keep(7, 1);
     fm_part_patch(5, ZN_RIN);                         /* (a big surge's low bowl: cd_heavy) */
     fm_part_release(1, 3000);
     fm_part_release(2, 5000);
     fm_part_release(3, 2600);
-    fm_part_release(4, 6000);
+    fm_part_release(4, 7500);
     fm_part_release(5, 4000);
     bo_mix_levels();
     cd_drone(1);
     fm_tape(0);
     fm_bed_style(FM_BED_WIND, kv[BK_AIRIS]);
-    fm_bed(FM_BED_STREAM, 0);
     fm_bed(FM_BED_RAIN, 0);
+    bo_nature();
+    bo.owl_next = 30.0f + 40.0f * sc_frand();
     bo.wind_sent = -1;
     cd_melody(kv[BK_MELODY] == 1);
     cd_arc_amount((float)kv[BK_ARC] * 0.01f);
@@ -740,6 +815,10 @@ SC_SMALL static void bo_enter(uint32_t seed, int16_t *kv)
 SC_SMALL static void bo_leave(void)
 {
     int b;
+    if (bo.bass.on)
+        fm_voice_off(BO_ID_BASS + bo.bass.bank);
+    bo.bass.on = 0;
+    fm_part_keep(7, 0);
     cd_stop();
     fm_tape(0);
     fm_depth(0);
@@ -838,6 +917,13 @@ static void bo_step(uint32_t dt_ms)
     }
     cd_step(dt_ms);
     cd_light(bo.night < 0.1f || bo.night > 0.9f ? SC_YO : SC_MINYO);
+    bo_bass_step();
+    if (bo.kv[BK_OWL] && (bo.owl_next -= dt) <= 0.0f) {   /* an owl, far off in the forest, now and then */
+        int pan = sc_frand() < 0.5f ? 20 : 106, vel = (38 + (int)(sc_rnd() % 9u)) * (30 + bo.kv[BK_NATVOL]) / 80;
+        bo.owl_next = (25.0f + 2.2f * (float)(100 - bo.kv[BK_OWL])) * (0.7f + 0.6f * sc_frand());
+        fm_shot(3, FM_SHOT_OWL, (int)(sc_rnd() % (uint32_t)fm_shot_count(FM_SHOT_OWL)), vel, pan, 92 + (int)(sc_rnd() % 9u));
+        bo.owls++;
+    }
     for (i = 0; i < BO_NQ; i++)
         if (bo_q[i].at && (int32_t)(bo.ms - bo_q[i].at) >= 0) {
             fm_voice(bo_q[i].id, bo_q[i].part, bo_q[i].cents, bo_q[i].vel, bo_q[i].pan, bo_q[i].dur);
@@ -885,9 +971,7 @@ SC_SMALL static void bo_key(int key, int on)
                 }
                 bo_c[best].surge_up = 0.8f;
                 bo_flare(x);
-                fm_voice(BO_ID_SWELL + (bo.swell_n++ & 3), 4, cd_cents(BO_KLO - 3 + BK_W[b]), 82,
-                         cd_pan(x / 240.0f), 7000);
-                bo.swells++;
+                bo_swell_note(BO_KLO - 3 + BK_W[b], 82, x / 240.0f);
             }
             bo.keys++;
             return;
@@ -924,6 +1008,19 @@ SC_SMALL static void bo_knob(int i, int32_t e)
     }
     if (i < 0 || i >= SC_NKNOB || BO_KNOB[i][1] <= BO_KNOB[i][0])
         return;
+    if (i == BK_PAD || i == BK_BASST || i == BK_DRONET || i == BK_NATURE) {   /* (lists: round past either end) */
+        sc_knob_wrap(&bo.kv[i], e, BO_KNOB[i][0], BO_KNOB[i][1]);
+        if (i == BK_PAD)
+            fm_part_patch(4, BO_PAD_SLOT[bo.kv[i] % BO_NPAD]);
+        else if (i == BK_BASST) {
+            fm_part_patch(7, BO_BASS_SLOT[bo.kv[i] % 3]);
+            bo.bass.cents = 1e9f;                 /* (the new sound: the note again) */
+        } else if (i == BK_DRONET)
+            fm_part_patch(2, BO_DRONE_SLOT[bo.kv[i] % 3]);
+        else
+            bo_nature();
+        return;
+    }
     if (i == BK_AIRIS) {
         sc_air_wrap(&bo.kv[i], e);
         fm_bed_style(FM_BED_WIND, bo.kv[i]);
@@ -940,18 +1037,20 @@ SC_SMALL static void bo_knob(int i, int32_t e)
     case BK_MELODY: cd_melody(bo.kv[BK_MELODY] == 1); break;
     case BK_ARC: cd_arc_amount((float)bo.kv[BK_ARC] * 0.01f); break;
     case BK_DEPTH: bo_depth_send(); break;
-    case BK_NOTES: case BK_DRONE: case BK_AIR: case BK_AURORA: bo_mix_levels(); break;
+    case BK_NOTES: case BK_DRONE: case BK_AIR: case BK_AURORA: case BK_BASS: bo_mix_levels(); break;
+    case BK_NATVOL: bo_nature(); break;
     default: break;
     }
 }
 
 SC_SMALL static void bo_knob_text(int i, char *name, char *val)
 {
-    static const char *const N[SC_NUSED] = {"Mood", "Activity", "Instrument", "Space", "Notes", "Drone", "Air", "Aurora",
+    static const char *const N[SC_NKNOB] = {"Mood", "Activity", "Instrument", "Space", "Notes", "Drone", "Air", "Aurora",
                                             "Air Type", "Snowfall", "Echo", "Warmth", "Lights", "Gusts", "Phrases",
-                                            "Tide"};
+                                            "Tide", 0, 0, 0, 0, "Pad", "Bass", "Bass Type", "Drone Type", "Nature",
+                                            "Nature Vol", "Owl", 0};
     static const char *const AIR[4] = {"Soft", "Breeze", "Breeze", "Insects"};
-    if (i < 0 || i >= SC_NUSED || (i != BK_SPACE && BO_KNOB[i][1] <= BO_KNOB[i][0])) {
+    if (i < 0 || i >= SC_NKNOB || !N[i] || (i != BK_SPACE && BO_KNOB[i][1] <= BO_KNOB[i][0])) {
         name[0] = val[0] = 0;
         return;
     }
@@ -962,6 +1061,12 @@ SC_SMALL static void bo_knob_text(int i, char *name, char *val)
     case BK_SPACE: itoa_u((uint32_t)proj.par[P_REVERB], val); break;
     case BK_AIRIS: copy_str(val, AIR[bo.kv[BK_AIRIS] & 3], 11); break;
     case BK_MELODY: copy_str(val, bo.kv[BK_MELODY] ? "Loops" : "Free", 11); break;
+    case BK_PAD: copy_str(val, BO_PAD_NAME[bo.kv[i] % BO_NPAD], 11); break;
+    case BK_BASST: copy_str(val, BO_BASS_NAME[bo.kv[i] % 3], 11); break;
+    case BK_DRONET: copy_str(val, BO_DRONE_NAME[bo.kv[i] % 3], 11); break;
+    case BK_NATURE: copy_str(val, BO_NAT_NAME[bo.kv[i] % BO_NNAT], 11); break;
+    case BK_BASS: if (!bo.kv[i]) { copy_str(val, "Off", 11); break; } itoa_u((uint32_t)bo.kv[i], val); break;
+    case BK_OWL: if (!bo.kv[i]) { copy_str(val, "Never", 11); break; } itoa_u((uint32_t)bo.kv[i], val); break;
     default: itoa_u((uint32_t)bo.kv[i], val); break;
     }
 }

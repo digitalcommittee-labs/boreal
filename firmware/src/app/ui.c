@@ -886,7 +886,7 @@ static void amb_mood_go(int m)                     /* to mood m: its knobs, ever
     int16_t kv[SC_NKNOB];
     int j;
     amb_mood_kv(m, kv);
-    for (j = 0; j < SC_NKNOB; j++)
+    for (j = 0; j < SC_NUSED; j++)                 /* (the Key page and the extra pages: not a mood's) */
         if (j != 3)                                /* (Space: the reverb, the instrument's own: not a mood's) */
             amb.kv[j] = kv[j];
     amb.sc->knob(0, 0);
@@ -950,7 +950,7 @@ static void amb_key_turn(int j, int32_t e)
 }
 static void amb_knob_text(int i, char *n, char *v) /* a knob's name and value, the Mood's Reset in its place */
 {
-    if (i >= SC_NUSED) {
+    if (i >= SC_KEY0 && i < SC_EXT0) {
         copy_str(n, AMB_KEYS[22 + i - SC_NUSED], 11);
         copy_str(v, AMB_KEYS[AMB_KEYO[i - SC_NUSED] + amb_key_val(i - SC_NUSED)], 11);
         return;
@@ -990,6 +990,12 @@ static void amb_enter(void)
         int i = amb_slot();
         amb.reset_m = -1;
         amb_mood_kv(proj.mood[i] < amb.sc->nmood ? proj.mood[i] : 0, amb.kv);   /* (its mood: the player's, or as made) */
+        {
+            int j;
+            for (j = 0; j < SC_NEXT; j++)          /* (its extra pages: as the player left them) */
+                if (proj.ext[i][j])
+                    amb.kv[SC_EXT0 + j] = (int16_t)(proj.ext[i][j] - 1);
+        }
         proj.sound[i] = amb.sc->sound;
         amb_kv_store();
         amb.sc->enter(amb.seed, amb.kv);
@@ -1207,6 +1213,18 @@ static void amb_fade_tick(uint32_t dt)
  * Space), Volume (Notes, Drone, Air, Water), Nature (the scene's own two, then Air Type and Water Type, each under
  * its level), Music (Echo, Warmth, Phrases, Tide), then Key (16..19: the project's own, amb_key_turn). The knobs keep
  * their numbers (the project and the moods hold them by number): only where they show is set here */
+/* the pages this scene shows: five, and its Sound and Wild pages if its table has knobs there */
+static int amb_npage(void)
+{
+    int n = 5, p, j;
+    for (p = 0; p < 2 && amb.sc && amb.sc->kt; p++)
+        for (j = 0; j < 4; j++)
+            if (amb.sc->kt[SC_EXT0 + p * 4 + j][1] > amb.sc->kt[SC_EXT0 + p * 4 + j][0]) {
+                n = 6 + p;
+                break;
+            }
+    return n;
+}
 static const uint8_t AMB_AT[SC_NUSED] = {0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 8, 9, 10, 11, 14, 15};
 static int amb_knob_at(int p)
 {
@@ -1216,7 +1234,7 @@ static int amb_knob_at(int p)
 static int amb_knob_pos(int n)
 {
     int p;
-    for (p = 0; p < SC_NPAGE * 4; p++)
+    for (p = 0; p < SC_NKNOB; p++)
         if (amb_knob_at(p) == n)
             return p;
     return 0;
@@ -1224,7 +1242,7 @@ static int amb_knob_pos(int n)
 
 static void amb_page(int p)                         /* a page of knobs, its bar shown at once */
 {
-    amb.page = (uint8_t)((p + SC_NPAGE) % SC_NPAGE);
+    amb.page = (uint8_t)((p + amb_npage()) % amb_npage());
     amb.touched = -1;
     amb.touch_until = plat_ms() + 3000u;
 }
@@ -1232,8 +1250,14 @@ static void amb_page(int p)                         /* a page of knobs, its bar 
 /* a scene's knob n turned e (enc: its encoder, for the speed-up; < 0 none): its page shown, it lit for 3 s */
 static void amb_turn(int n, int enc, int32_t e)
 {
-    if (n >= SC_NUSED)
+    if (n >= SC_KEY0 && n < SC_EXT0)
         amb_key_turn(n - SC_NUSED, e);             /* (the Key page: lists, one a detent, round) */
+    else if (n >= SC_EXT0) {                       /* the extra pages: the scene's, kept by scene (not by mood) */
+        sc_knob_mul = enc >= 0 ? accel(enc, e, 100) / e : 1;
+        amb.sc->knob(n, e);
+        sc_knob_mul = 1;
+        proj.ext[amb_slot()][n - SC_EXT0] = (uint8_t)(amb.kv[n] < 0 ? 1 : amb.kv[n] > 254 ? 255 : amb.kv[n] + 1);
+    }
     else if (n == 0)
         amb_mood_turn(e);                          /* (the Mood: one a detent, round) */
     else {
@@ -1370,7 +1394,8 @@ static void amb_tool(int b)
 #define AMB_NLIVE 24                            /* MIDI-in notes sounding at once on the scene's parts */
 #define AMB_LIVE_ID (FM_VOICE_ID + 64)          /* their ids: + 64 .. 87 (the scenes use + 0 .. 55) */
 static struct {
-    int16_t cc[SC_NUSED];                       /* a knob's value come in, not yet applied (-1: none) */
+    int16_t cc[SC_NUSED + SC_NEXT];             /* a knob's value come in, not yet applied (-1: none): the 16, then
+                                                 * the extra pages' eight */
     struct {
         uint8_t on, ch, note;
     } live[AMB_NLIVE];
@@ -1430,7 +1455,7 @@ static void amb_midi_reset(void)                /* a scene starting or ending: n
         if (amb_mi.live[i].on)
             fm_voice_off(AMB_LIVE_ID + i);
     memset(&amb_mi, 0, sizeof amb_mi);
-    for (i = 0; i < SC_NUSED; i++)
+    for (i = 0; i < SC_NUSED + SC_NEXT; i++)
         amb_mi.cc[i] = -1;
 }
 
@@ -1468,11 +1493,11 @@ static void amb_cc_set(int n, int v)
 static void amb_cc_apply(void)
 {
     int n;
-    for (n = 0; n < SC_NUSED; n++)
+    for (n = 0; n < SC_NUSED + SC_NEXT; n++)
         if (amb_mi.cc[n] >= 0) {
             int v = amb_mi.cc[n];
             amb_mi.cc[n] = -1;
-            amb_cc_set(n, v);
+            amb_cc_set(n < SC_NUSED ? n : n - SC_NUSED + SC_EXT0, v);
         }
 }
 
@@ -1514,6 +1539,8 @@ static void amb_midi_in(void)
                 amb_mi.live[i].on = 0;
         } else if (st == 0xB0u && n >= 20u && n < 20u + SC_NUSED)
             amb_mi.cc[amb_knob_at((int)n - 20)] = (int16_t)v;
+        else if (st == 0xB0u && n >= 36u && n < 36u + SC_NEXT)
+            amb_mi.cc[SC_NUSED + (int)n - 36] = (int16_t)v;
         else if (st == 0xB0u && n == 1u)
             amb_mi.cc[1] = (int16_t)v;
         else if (st == 0xC0u && NSCENES > 1) {     /* a program: that scene, as PRESETS would (at once) */
@@ -1872,12 +1899,13 @@ static void amb_overlay(int32_t sy, int32_t sh)
     } else if (plat_ms() < amb.touch_until && amb_hits(sy, sh, 160, 76)) {
         int i;
         cv_round(4, 178, 232, 58, 6, K_PANEL);
-        for (i = 0; i < SC_NPAGE; i++) {             /* the pages' tabs over the bar, the one shown lit */
-            static const char *const PAGE[SC_NPAGE] = {0, "Volume", "Nature", "Music", "Key"};
+        int np = amb_npage(), tw = 235 / np;
+        for (i = 0; i < np; i++) {                   /* the pages' tabs over the bar, the one shown lit */
+            static const char *const PAGE[SC_NPAGE] = {0, "Volume", "Nature", "Music", "Key", "Sound", "Wild"};
             const char *pn = i ? PAGE[i] : amb.sc->name;
             int on = i == amb.page;
-            cv_round(4 + i * 47, 161, 45, 16, 4, on ? K_PANEL : K_BG);
-            text_c(4 + i * 47 + 22, 162, &FONT_XS, pn, on ? K_KOTO : K_DIM);
+            cv_round(4 + i * tw, 161, tw - 2, 16, 4, on ? K_PANEL : K_BG);
+            text_c(4 + i * tw + (tw - 2) / 2, 162, &FONT_XS, pn, on ? K_KOTO : K_DIM);
         }
         for (i = 0; i < 4; i++) {
             char n[12], v[12];

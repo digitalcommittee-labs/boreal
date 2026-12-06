@@ -102,7 +102,8 @@ void fm_bed(int which, int pct);
 void fm_bed_mod(int which, int pct);
 void fm_bed_style(int which, int style);          /* FM_BED_STREAM: FM_WATER_*; FM_BED_WIND: FM_AIR_* */
 enum { FM_WATER_BUBBLES, FM_WATER_BROOK, FM_WATER_NOISE, FM_WATER_PINK, FM_WATER_DEEP, FM_WATER_RAIN, FM_WATER_TRICKLE,
-       FM_WATER_SLOW, FM_NWATER };                                /* (the first three keep their numbers: saved knobs hold them) */
+       FM_WATER_SLOW, FM_WATER_FIRE, FM_WATER_ICE, FM_NWATER };   /* (Boreal: a crackling fire; a frozen lake
+                                                                 * singing, its "pew"s and booms) */                                /* (the first three keep their numbers: saved knobs hold them) */
 enum { FM_AIR_BREEZE_SYNTH, FM_AIR_BREEZE, FM_AIR_LEAVES, FM_AIR_INSECTS };
 void fm_patch_set(const uint8_t *packed128);     /* the current patch (a DX7-format packed voice) */
 void fm_patch_get(uint8_t *packed128);           /* main loop: the patch the render uses */

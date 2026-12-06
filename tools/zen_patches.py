@@ -127,14 +127,66 @@ PATCHES = [
     # than their carriers, so the tone opens as it swells (dark, then a glassy shimmer, then dark again as it
     # fades); the second carrier a few cents up, the third an octave up and quiet; a slow, gentle vibrato and a
     # slow tremolo. For the curtains of light brightening.
-    ("AURORA", voice("Aurora", 5, [
-        op(r=(22, 18, 99, 22), l=(99, 94, 94, 0), ol=90, ams=1),                    # OP1 carrier: slow bloom
-        op(r=(14, 12, 99, 20), l=(99, 88, 88, 0), ol=72, fc=2),                     # OP2: opens slower still
-        op(r=(21, 18, 99, 22), l=(99, 94, 94, 0), ol=86, det=12, ams=1),            # OP3 carrier, a few cents up
-        op(r=(12, 10, 99, 20), l=(99, 86, 86, 0), ol=58, fc=3),                     # OP4: glass (3rd partial)
-        op(r=(20, 18, 99, 22), l=(99, 92, 92, 0), ol=74, fc=2, det=4, ams=1),       # OP5: the octave, quiet
-        op(r=(16, 14, 99, 20), l=(99, 80, 80, 0), ol=34, fc=1, ff=1),               # OP6: a slow beating grain
-    ], fb=1, oks=0, lfs=7, lfd=20, lpmd=3, lamd=16, lks=0, lfw=4, lpms=2, trnsp=24)),
+    ("AURORA", voice("Aurora", 22, [
+        # (richer, deeper: four carriers under one slow modulator with feedback, algorithm 22. A detuned pair at the
+        # note (a slow chorus), an octave under it for depth, an octave over it that blooms last, glassy; the
+        # modulator rises after the carriers, so the tone opens as it swells, then closes as it fades)
+        op(r=(18, 16, 99, 21), l=(99, 92, 92, 0), ol=70, fc=2, det=10, ams=1),      # OP1 carrier: the octave up
+        op(r=(11, 10, 99, 20), l=(99, 84, 84, 0), ol=58, fc=3),                     # OP2: its glass, blooming last
+        op(r=(22, 18, 99, 22), l=(99, 95, 95, 0), ol=90, det=4, ams=1),             # OP3 carrier: the note
+        op(r=(21, 18, 99, 22), l=(99, 95, 95, 0), ol=88, det=11, ams=1),            # OP4 carrier: a few cents up
+        op(r=(20, 18, 99, 21), l=(99, 94, 94, 0), ol=88, fc=0, det=7),              # OP5 carrier: the octave under
+        op(r=(13, 12, 99, 20), l=(99, 86, 86, 0), ol=64, fc=1, ams=2),              # OP6: the warmth, opening slowly
+    ], fb=4, oks=0, lfs=6, lfd=15, lpmd=4, lamd=14, lks=0, lfw=4, lpms=2, trnsp=24)),
+    # Abyss: the deepest pad: the octave under it loudest, the note beside it, a slow modulator barely opening, a
+    # slow breathing of the loudness. For the polar night.
+    ("ABYSS", voice("Abyss", 22, [
+        op(r=(17, 16, 99, 20), l=(99, 93, 93, 0), ol=80, fc=0, det=11, ams=1),      # OP1 carrier: under, beating
+        op(r=(12, 12, 99, 20), l=(99, 80, 80, 0), ol=44, fc=1),                     # OP2: a little warmth
+        op(r=(19, 16, 99, 20), l=(99, 96, 96, 0), ol=92, fc=0, ams=1),              # OP3 carrier: the octave under
+        op(r=(19, 16, 99, 20), l=(99, 94, 94, 0), ol=84, det=9, ams=1),             # OP4 carrier: the note
+        op(r=(18, 16, 99, 20), l=(99, 94, 94, 0), ol=80, det=4),                    # OP5 carrier: the note, apart
+        op(r=(10, 10, 99, 18), l=(99, 82, 82, 0), ol=54, fc=1, ams=2),              # OP6: opening very slowly
+    ], fb=2, oks=0, lfs=4, lfd=0, lpmd=2, lamd=22, lks=0, lfw=4, lpms=1, trnsp=24)),
+    # Glass Pad: bright and crystalline over a soft body: three stacks, the modulators high (4 and 7), slow.
+    ("GLASS_PAD", voice("Glass Pad", 5, [
+        op(r=(20, 16, 99, 22), l=(99, 94, 94, 0), ol=88, ams=1),                    # OP1 carrier
+        op(r=(14, 12, 99, 20), l=(99, 86, 86, 0), ol=56, fc=4),                     # OP2: glass
+        op(r=(19, 16, 99, 22), l=(99, 92, 92, 0), ol=76, fc=2, det=12),             # OP3 carrier: the octave up
+        op(r=(12, 12, 99, 20), l=(99, 80, 80, 0), ol=44, fc=7),                     # OP4: a high shimmer
+        op(r=(21, 16, 99, 22), l=(99, 94, 94, 0), ol=84, det=3, ams=1),             # OP5 carrier: the body
+        op(r=(15, 12, 99, 20), l=(99, 84, 84, 0), ol=52, fc=1),                     # OP6: its warmth (feedback)
+    ], fb=3, oks=0, lfs=8, lfd=10, lpmd=3, lamd=10, lks=0, lfw=4, lpms=2, trnsp=24)),
+    # ---- the bass drones (Boreal's Bass): long and low, under everything; on headphones or a sound system (the
+    # FM-1's own speaker carries only Growl's upper partials).
+    # Sub: a pure low sine, a second one a few cents apart (a slow beat), a quiet 2nd partial; slow in, slow out.
+    ("SUB_BASS", voice("Sub Bass", 5, [
+        op(r=(24, 20, 99, 24), l=(99, 97, 97, 0), ol=99),                           # OP1 carrier: the sub
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),                               # OP2: off
+        op(r=(22, 20, 99, 24), l=(99, 94, 94, 0), ol=64, fc=2),                     # OP3 carrier: the 2nd partial
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),                               # OP4: off
+        op(r=(24, 20, 99, 24), l=(99, 96, 96, 0), ol=88, det=10),                   # OP5 carrier: the beat
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),                               # OP6: off
+    ], fb=0, oks=0, lfs=5, lfd=0, lpmd=0, lamd=0, lks=0, lfw=4, lpms=0, trnsp=24)),
+    # Pulse: the sub, breathing: a slow, deep tremolo (about every 2 s).
+    ("PULSE_BASS", voice("Pulse Bass", 5, [
+        op(r=(24, 20, 99, 24), l=(99, 97, 97, 0), ol=99, ams=3),                    # OP1 carrier, pulsing
+        op(r=(22, 20, 99, 24), l=(99, 80, 80, 0), ol=40, fc=1),                     # OP2: a touch of warmth
+        op(r=(22, 20, 99, 24), l=(99, 94, 94, 0), ol=62, fc=2, ams=3),              # OP3 carrier: the 2nd partial
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),                               # OP4: off
+        op(r=(24, 20, 99, 24), l=(99, 96, 96, 0), ol=84, det=10, ams=2),            # OP5 carrier: the beat
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),                               # OP6: off
+    ], fb=0, oks=0, lfs=14, lfd=0, lpmd=0, lamd=70, lks=0, lfw=4, lpms=0, trnsp=24)),
+    # Growl: a darker, grainier drone: saw-like partials (feedback) under the sub, slowly moving; it carries on
+    # small speakers too.
+    ("GROWL_BASS", voice("Growl Bass", 5, [
+        op(r=(24, 20, 99, 24), l=(99, 96, 96, 0), ol=94),                           # OP1 carrier: the sub
+        op(r=(20, 20, 99, 24), l=(99, 86, 86, 0), ol=62, fc=1, ams=2),              # OP2: its warmth, moving
+        op(r=(22, 20, 99, 24), l=(99, 92, 92, 0), ol=70, fc=2, det=9),              # OP3 carrier: the octave
+        op(r=(18, 20, 99, 24), l=(99, 80, 80, 0), ol=48, fc=3),                     # OP4: a little edge
+        op(r=(24, 20, 99, 24), l=(99, 94, 94, 0), ol=84, det=4),                    # OP5 carrier: the grain
+        op(r=(20, 20, 99, 24), l=(99, 88, 88, 0), ol=70, fc=1, ams=1),              # OP6: by feedback, saw-like
+    ], fb=6, oks=0, lfs=6, lfd=0, lpmd=0, lamd=24, lks=0, lfw=4, lpms=0, trnsp=24)),
     # Dark Drone: the winter night's drone. Deep Pad's stacks, darker and slower: the modulators low (the 2nd
     # partial only, a little), the third stack an octave under, a slow beat between the first two carriers; the
     # modulators breathe with the LFO a little (a slow movement inside the tone, never a steady hum).

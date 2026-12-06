@@ -607,8 +607,10 @@ static int expect(const char *what, const char *val)
             printf("  textfit: no scene playing\n");
             got = 99;
         }
-        for (i = 0; amb.sc && i < SC_NUSED; i++) {
+        for (i = 0; amb.sc && i < SC_NKNOB; i++) {
             int16_t keep = amb.kv[i];
+            if (i >= SC_KEY0 && i < SC_EXT0)
+                continue;                          /* (the Key page: the glue's own) */
             int lo = kt[i][0], hi = kt[i][1] > kt[i][0] ? kt[i][1] : 100;
             for (v = lo; v <= hi; v++) {
                 char n[12], val[12];
@@ -752,6 +754,12 @@ static int expect(const char *what, const char *val)
         got = fm_voice_held(FM_VOICE_ID + atoi(what + 5));
     else if (!strcmp(what, "midiout"))            /* a scene's notes sent out over MIDI (LFO): 0 off, 1 on */
         got = proj.midi_out;
+    else if (!strcmp(what, "owls2"))              /* Boreal: owl calls */
+        got = (long)bo.owls;
+    else if (!strcmp(what, "basses"))             /* Boreal: bass drone notes begun */
+        got = (long)bo.basses;
+    else if (!strcmp(what, "npage"))              /* the knob pages this scene shows */
+        got = amb_npage();
     else if (!strcmp(what, "flakes")) {           /* Boreal: snowflakes falling now */
         int i;
         for (got = 0, i = 0; i < BO_NFLAKE; i++)
