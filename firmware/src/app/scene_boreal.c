@@ -9,13 +9,14 @@
  * Aurora pad), a big surge in the deep of the night a low note under it, a shooting star a little chime. Under it
  * all: the dark drone breathing, and the winter wind (its gusts blow the snow sideways).
  *
- *   KNOB 1 Activity   2 Instrument (Ice, Bell, Furin, Mallet, Koto)   3 Space (reverb)
+ *   KNOB 1 Activity   2 Instrument (Ice, Piano, Rhodes, Sine, Bell, Furin, Mallet, Koto)   3 Space (reverb)
  *   MIX: Notes, Drone, Air, Aurora (the swells' level)
  *   NATURE: Lights (how active the northern lights are), Gusts (how often the wind gusts), Air Type, Snowfall
  *   MUSIC: Echo, Warmth, Phrases (Free, Loops), Tide
  *   SOUND: Pad (Aurora, Abyss, Glass, Soft: the swells' sound), Bass (a low drone under it all: its level, 0 off),
  *          Bass Type (Sub, Pulse, Growl), Drone (Dark, Deep, Soft)
- *   WILD: Nature (Off, Fire, Lake Ice, Brook, Trickle, Deep), Nature Vol, Owl (how often an owl calls; 0 never)
+ *   WILD: Nature (Off, Fire, Lake Ice, Brook, Trickle, Deep), Nature Vol, Animals (Off, Owl, Loon, Wolf, Bullfrog, All),
+ *         Calls (how often; 0 never)
  *   White keys  a note at once, and the lights flare above where the key is across the lake
  *   Black keys  a swell each, low to high, a curtain surging with it; the top one: a gust of wind
  *
@@ -31,7 +32,7 @@
 #define BO_NQ 8
 #define BO_KLO 6                                /* the notes: white keys 6..14 (the FM-1's speaker carries them) */
 #define BO_KN 9
-#define BO_NTONE 5
+#define BO_NTONE 8
 #define BO_SOUND 1
 #define BO_DARK 80                              /* the panel's dark curve (as Hotaru's night) */
 #define BO_ID_SWELL (FM_VOICE_ID + 48)          /* the aurora's swells: + 48 .. 53 (a note and its chord tone, three) */
@@ -44,7 +45,7 @@ enum { BO_SKY = 0, BO_GRN = 64, BO_VIO = 80, BO_STW = 88, BO_SHOOT = 94, BO_MTN 
 
 enum { BK_MOOD, BK_ACT, BK_TONE, BK_SPACE, BK_NOTES, BK_DRONE, BK_AIR, BK_AURORA, BK_AIRIS, BK_SNOW, BK_ECHO,
        BK_DEPTH, BK_LIGHTS, BK_GUSTS, BK_MELODY, BK_ARC,
-       BK_PAD = SC_EXT0, BK_BASS, BK_BASST, BK_DRONET, BK_NATURE, BK_NATVOL, BK_OWL };
+       BK_PAD = SC_EXT0, BK_BASS, BK_BASST, BK_DRONET, BK_NATURE, BK_NATVOL, BK_ANIMAL, BK_CALLS };
 static const int16_t BO_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default; SPACE is the reverb (P_REVERB) */
     {0, 4, 1, 0}, {0, 100, 1, 30}, {0, BO_NTONE - 1, 1, 0}, {0, 0, 0, 0},     /* Mood, Activity, Instrument, Space */
     {0, 100, 1, 50}, {0, 100, 1, 40}, {0, 100, 1, 25}, {0, 100, 1, 45},       /* Notes, Drone, Air, Aurora */
@@ -53,8 +54,8 @@ static const int16_t BO_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default; SPACE 
     {0, 100, 1, 55}, {0, 100, 1, 30}, {0, 1, 1, 0}, {0, 100, 1, 50},          /* Lights, Gusts, Phrases, Tide */
     {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (the Key page: the glue's) */
     {0, 3, 1, 0}, {0, 100, 1, 35}, {0, 2, 1, 0}, {0, 2, 1, 0},                /* Sound: Pad, Bass, Bass Type, Drone */
-    {0, 5, 1, 2}, {0, 100, 1, 40}, {0, 100, 1, 25}, {0, 0, 0, 0},             /* Wild: Nature (Lake Ice), Nature Vol,
-                                                                               * Owl */
+    {0, 5, 1, 2}, {0, 100, 1, 40}, {0, SC_NAN - 1, 1, SC_AN_OWL}, {0, 100, 1, 30},   /* Wild: Nature (Lake Ice),
+                                                                               * Nature Vol, Animals (Owl), Calls */
 };
 #define BO_NPAD 4
 static const uint8_t BO_PAD_SLOT[BO_NPAD] = {ZN_AURORA, ZN_ABYSS, ZN_GLASS_PAD, ZN_SOFT_SWELL};
@@ -84,8 +85,8 @@ static const sc_set_t BO_MOODS[BO_NMOOD][10] = {
     {{BK_ACT, 12}, {BK_NOTES, 40}, {BK_DRONE, 55}, {BK_AIR, 20}, {BK_AURORA, 55}, {BK_SNOW, 15}, {BK_LIGHTS, 55},
      {BK_GUSTS, 20}, {BK_ECHO, 70}, {BK_DEPTH, 40}},  /* (the long dark: sparse, low, slow lights) */
 };
-static const uint8_t BO_TONE_SLOT[BO_NTONE] = {ZN_ICE, ZN_BELL, ZN_FURIN, ZN_MALLET, FM_P_KOTO};
-static const char *const BO_TONE_NAME[BO_NTONE] = {"Ice", "Bell", "Furin", "Mallet", "Koto"};
+static const uint8_t BO_TONE_SLOT[BO_NTONE] = {ZN_ICE, ZN_PIANO, ZN_RHODES, ZN_SINE, ZN_BELL, ZN_FURIN, ZN_MALLET, FM_P_KOTO};
+static const char *const BO_TONE_NAME[BO_NTONE] = {"Ice", "Piano", "Rhodes", "Sine", "Bell", "Furin", "Mallet", "Koto"};
 
 typedef struct {
     float x, y, d, ph;                          /* where; its depth (0 far .. 1 near); its sway's phase */
@@ -699,7 +700,7 @@ static void bo_bass_step(void)
         bo.bass.on = 0;
         return;
     }
-    c = cd_cents(CD_CHORDS[cd.chord][0]);
+    c = cd_cents(cd_root());
     while (c > -2900.0f)                          /* (73 Hz: cents from A4 440) */
         c -= 1200.0f;
     while (c < -4100.0f)                          /* (41 Hz) */
@@ -918,11 +919,10 @@ static void bo_step(uint32_t dt_ms)
     cd_step(dt_ms);
     cd_light(bo.night < 0.1f || bo.night > 0.9f ? SC_YO : SC_MINYO);
     bo_bass_step();
-    if (bo.kv[BK_OWL] && (bo.owl_next -= dt) <= 0.0f) {   /* an owl, far off in the forest, now and then */
-        int pan = sc_frand() < 0.5f ? 20 : 106, vel = (38 + (int)(sc_rnd() % 9u)) * (30 + bo.kv[BK_NATVOL]) / 80;
-        bo.owl_next = (25.0f + 2.2f * (float)(100 - bo.kv[BK_OWL])) * (0.7f + 0.6f * sc_frand());
-        fm_shot(3, FM_SHOT_OWL, (int)(sc_rnd() % (uint32_t)fm_shot_count(FM_SHOT_OWL)), vel, pan, 92 + (int)(sc_rnd() % 9u));
-        bo.owls++;
+    if (bo.kv[BK_ANIMAL] && bo.kv[BK_CALLS] && (bo.owl_next -= dt) <= 0.0f) {   /* an animal, far off, now and then */
+        bo.owl_next = sc_animal_wait(bo.kv[BK_CALLS]);
+        if (sc_animal_call(bo.kv[BK_ANIMAL], bo.kv[BK_NATVOL]) >= 0)
+            bo.owls++;
     }
     for (i = 0; i < BO_NQ; i++)
         if (bo_q[i].at && (int32_t)(bo.ms - bo_q[i].at) >= 0) {
@@ -1008,7 +1008,7 @@ SC_SMALL static void bo_knob(int i, int32_t e)
     }
     if (i < 0 || i >= SC_NKNOB || BO_KNOB[i][1] <= BO_KNOB[i][0])
         return;
-    if (i == BK_PAD || i == BK_BASST || i == BK_DRONET || i == BK_NATURE) {   /* (lists: round past either end) */
+    if (i == BK_PAD || i == BK_BASST || i == BK_DRONET || i == BK_NATURE || i == BK_ANIMAL) {   /* (lists: round) */
         sc_knob_wrap(&bo.kv[i], e, BO_KNOB[i][0], BO_KNOB[i][1]);
         if (i == BK_PAD)
             fm_part_patch(4, BO_PAD_SLOT[bo.kv[i] % BO_NPAD]);
@@ -1017,8 +1017,10 @@ SC_SMALL static void bo_knob(int i, int32_t e)
             bo.bass.cents = 1e9f;                 /* (the new sound: the note again) */
         } else if (i == BK_DRONET)
             fm_part_patch(2, BO_DRONE_SLOT[bo.kv[i] % 3]);
-        else
+        else if (i == BK_NATURE)
             bo_nature();
+        else if (e)
+            bo.owl_next = 2.0f;                   /* (a new animal: heard soon) */
         return;
     }
     if (i == BK_AIRIS) {
@@ -1048,7 +1050,7 @@ SC_SMALL static void bo_knob_text(int i, char *name, char *val)
     static const char *const N[SC_NKNOB] = {"Mood", "Activity", "Instrument", "Space", "Notes", "Drone", "Air", "Aurora",
                                             "Air Type", "Snowfall", "Echo", "Warmth", "Lights", "Gusts", "Phrases",
                                             "Tide", 0, 0, 0, 0, "Pad", "Bass", "Bass Type", "Drone Type", "Nature",
-                                            "Nature Vol", "Owl", 0};
+                                            "Nature Vol", "Animals", "Calls"};
     static const char *const AIR[4] = {"Soft", "Breeze", "Breeze", "Insects"};
     if (i < 0 || i >= SC_NKNOB || !N[i] || (i != BK_SPACE && BO_KNOB[i][1] <= BO_KNOB[i][0])) {
         name[0] = val[0] = 0;
@@ -1066,7 +1068,8 @@ SC_SMALL static void bo_knob_text(int i, char *name, char *val)
     case BK_DRONET: copy_str(val, BO_DRONE_NAME[bo.kv[i] % 3], 11); break;
     case BK_NATURE: copy_str(val, BO_NAT_NAME[bo.kv[i] % BO_NNAT], 11); break;
     case BK_BASS: if (!bo.kv[i]) { copy_str(val, "Off", 11); break; } itoa_u((uint32_t)bo.kv[i], val); break;
-    case BK_OWL: if (!bo.kv[i]) { copy_str(val, "Never", 11); break; } itoa_u((uint32_t)bo.kv[i], val); break;
+    case BK_ANIMAL: copy_str(val, SC_AN_NAME[bo.kv[i] % SC_NAN], 11); break;
+    case BK_CALLS: if (!bo.kv[i]) { copy_str(val, "Never", 11); break; } itoa_u((uint32_t)bo.kv[i], val); break;
     default: itoa_u((uint32_t)bo.kv[i], val); break;
     }
 }

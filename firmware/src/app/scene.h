@@ -342,3 +342,29 @@ static float sc_moon_draw(surf_t *s, float k, const sc_moon_t *m, float cx, floa
     return on ? (float)seen / (float)on : 0.0f;
 }
 
+
+/* ------------------------------------------------------------------------------------------- the Wild page ---
+ * The animals across the lake (Boreal, Automne): one of them, or all in turn, calling now and then (Calls: how
+ * often, 0 never). The owl a recording (CC0); the loon, the wolf and the bullfrog synthesized (dsp/calls.c) */
+enum { SC_AN_OFF, SC_AN_OWL, SC_AN_LOON, SC_AN_WOLF, SC_AN_FROG, SC_AN_ALL, SC_NAN };
+static const char *const SC_AN_NAME[SC_NAN] = {"Off", "Owl", "Loon", "Wolf", "Bullfrog", "All"};
+static int sc_animal_call(int which, int vol)    /* one call (which: SC_AN_*; vol 0..100): the kind heard, or -1 */
+{
+    int pan = sc_frand() < 0.5f ? 18 + (int)(sc_rnd() % 20u) : 90 + (int)(sc_rnd() % 20u), k = which,
+        vel = (40 + (int)(sc_rnd() % 12u)) * (25 + vol) / 90;
+    if (which == SC_AN_ALL)
+        k = SC_AN_OWL + (int)(sc_rnd() % 4u);
+    if (k == SC_AN_OWL)
+        fm_shot(3, FM_SHOT_OWL, (int)(sc_rnd() % (uint32_t)fm_shot_count(FM_SHOT_OWL)), vel, pan, 92 + (int)(sc_rnd() % 9u));
+    else if (k == SC_AN_LOON)
+        fm_call(FM_CALL_LOON, vel + 20, pan);
+    else if (k == SC_AN_WOLF)
+        fm_call(FM_CALL_WOLF, vel + 15, pan);
+    else if (k == SC_AN_FROG)
+        fm_call(FM_CALL_FROG, vel + 30, pan);
+    else
+        return -1;
+    return k;
+}
+/* seconds to the next call: Calls 100 about every 25 s, 1 about every 4 minutes (each varies) */
+static float sc_animal_wait(int calls) { return (20.0f + 2.2f * (float)(100 - calls)) * (0.7f + 0.6f * sc_frand()); }

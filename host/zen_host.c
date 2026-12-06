@@ -210,9 +210,7 @@ static long sent_frames;
 static double send_us;                             /* the sends' time on the FM-1, estimated: 44 MHz SPI, 2 bytes a
                                                   * pixel (0.364 us), and ~12 us to set up each */
 static uint32_t blits_was;
-static long ht_jump_max;
 static uint32_t gap_notes, gap_t, gap_max, gap_at;  /* the scene's notes: the longest stretch without one */                           /* the moon's biggest step a frame (x10 px), while it is up */
-static float ht_jump_x = -1.0f, ht_jump_y;           /* journal programs in one frame, the most */
 int plat_jr_prog(uint32_t off, const void *src, uint32_t n)
 {
     uint32_t i;
@@ -491,16 +489,6 @@ static void run_ms(uint32_t ms)
                     gap_at = now_ms;
                 }
             }
-            if (proj.mode && amb.sc == &SCENE_HOTARU) {
-                float mx = ht_moon_x(), my = ht_moon_y();
-                if (ht_jump_x >= 0.0f && my < 200.0f && ht_jump_y < 200.0f) {
-                    long d = (long)(10.0f * fm_sqrtf((mx - ht_jump_x) * (mx - ht_jump_x) + (my - ht_jump_y) * (my - ht_jump_y)));
-                    if (d > ht_jump_max)
-                        ht_jump_max = d;
-                }
-                ht_jump_x = mx;
-                ht_jump_y = my;
-            }
         } else {
             ui_input_only();
         }
@@ -541,66 +529,15 @@ static int expect(const char *what, const char *val)
         got = proj.mode;
     else if (!strcmp(what, "style"))
         got = proj.style;
-    else if (!strcmp(what, "blinks"))             /* Hotaru: fireflies' blinks; the chords heard; frogs' calls; the
-                                                  * flute's phrases; fireflies the keys released; scatters; how in step
-                                                  * the field is (0..100); fireflies flying */
-        got = (int)ht.blinks;
-    else if (!strcmp(what, "pulses"))
-        got = (int)ht.pulses;
-    else if (!strcmp(what, "frogcalls"))
-        got = (int)ht.frogcalls;
-    else if (!strcmp(what, "raftpetals")) {       /* Sakura: petals in the rafts on the water now */
-        int i;
-        got = 0;
-        for (i = 0; i < SK_NRAFT; i++)
-            got += sk_raft[i].n > 0.0f && sk_raft[i].x > 0.0f && sk_raft[i].x < 240.0f ? (int)sk_raft[i].n : 0;
-    }
-    else if (!strcmp(what, "rafts"))              /* Sakura: petal rafts, butterflies, birds, songs, showers */
-        got = (int)sk.rafts;
-    else if (!strcmp(what, "butterflies"))
-        got = (int)sk.butterflies;
-    else if (!strcmp(what, "birds"))
-        got = (int)sk.birds;
-    else if (!strcmp(what, "songs"))
-        got = (int)sk.songs;
-    else if (!strcmp(what, "showers"))
-        got = (int)sk.showers;
-    else if (!strcmp(what, "keynote"))            /* Sakura: the note the last key played */
-        got = sk.key_note;
     else if (!strncmp(what, "part", 4) && what[4] >= '0' && what[4] <= '9')   /* partN: the patch part N was given */
         got = fm_part_patch_set[(what[4] - '0') % FM_NPART];
-    else if (!strcmp(what, "harpkeys"))           /* Sakura: harp notes the black keys played */
-        got = (int)sk.harp_keys;
     else if (!strcmp(what, "frogs"))              /* Hotaru's frogs: 0 the recording, 1 synthesized (LFO) */
         got = proj.frogs;
-    else if (!strcmp(what, "flashes"))            /* Hotaru: black-key notes (a firefly flashes) */
-        got = (int)ht.key_flashes;
-    else if (!strcmp(what, "relkey"))             /* Hotaru: the note of the last firefly a key released */
-        got = ht.rel_key;
-    else if (!strcmp(what, "owls"))               /* Hotaru: the owl's calls; shooting stars */
-        got = (int)ht.owls;
-    else if (!strcmp(what, "stars"))
-        got = (int)ht.stars;
-    else if (!strcmp(what, "released"))
-        got = (int)ht.released;
-    else if (!strcmp(what, "scatters"))
-        got = (int)ht.scatters;
     else if (!strcmp(what, "lastkey"))            /* the white key of the last scene note (conductor.c) */
         got = cd.last_deg;
-    else if (!strcmp(what, "insync"))
-        got = (int)(ht.r_sync * 100.0f + 0.5f);
-    else if (!strcmp(what, "insyncavg"))          /* the same, averaged over ~20 s (a few fireflies line up by chance) */
-        got = (int)(ht.r_avg * 100.0f + 0.5f);
-    else if (!strcmp(what, "insyncmin"))          /* the lowest of that average after the first minute: the field
-                                                  * fell out of step at some point (it holds a pulse a while, then
-                                                  * drifts apart) */
-        got = (int)(ht.r_min * 100.0f + 0.5f);
-    else if (!strcmp(what, "fireflies"))
-        got = ht_alive();
     else if (!strcmp(what, "textfit")) {          /* every knob's name and every value it can show, in this
                                                   * scene, fit its quarter of the bar (56 px): the ones that don't */
-        const int16_t (*kt)[4] = amb.sc == &SCENE_SAKURA ? SK_KNOB : amb.sc == &SCENE_KOI ? KP_KNOB :
-                                 amb.sc == &SCENE_BOREAL ? BO_KNOB : HT_KNOB;
+        const int16_t (*kt)[4] = amb.sc ? amb.sc->kt : 0;
         int i, v;
         got = 0;
         if (!amb.sc) {
@@ -669,14 +606,6 @@ static int expect(const char *what, const char *val)
         got = (int)cd.changes;
     else if (!strcmp(what, "drifted"))            /* 1 if the drift has moved the key or the scale */
         got = cd.key_off != 0.0f || cd.scale_cur != proj.par[P_SCALE];
-    else if (!strcmp(what, "koieaten"))           /* Koi: food eaten */
-        got = (int)kp.eaten;
-    else if (!strcmp(what, "expired"))            /* Koi: food that sank uneaten */
-        got = (int)kp.expired;
-    else if (!strcmp(what, "spawned"))            /* Koi: food that has fallen in */
-        got = (int)kp.spawned;
-    else if (!strcmp(what, "koinote"))            /* Koi: the note the last white key played */
-        got = kp.key_note;
     else if (!strcmp(what, "quiets"))             /* the notes' rests */
         got = (long)cd.quiets;
     else if (!strcmp(what, "loopnotes"))          /* notes the loops chose */
@@ -687,16 +616,7 @@ static int expect(const char *what, const char *val)
         got = (long)cd.dv_breaths;
     else if (!strcmp(what, "sits"))
         got = (long)cd.dv_sits;
-    else if (!strcmp(what, "dropson")) {          /* rain drops in the air now (Sakura, Hotaru) */
-        int i;
-        got = 0;
-        if (amb.sc == &SCENE_HOTARU)
-            for (i = 0; i < HT_NDROP; i++)
-                got += ht_drop[i].on;
-        else if (amb.sc == &SCENE_SAKURA)
-            for (i = 0; i < SK_NDROP; i++)
-                got += sk_drop[i].on;
-    } else if (!strcmp(what, "page"))               /* the knobs' page shown (0 the scene's, Volume, Nature, 3 Music) */
+    else if (!strcmp(what, "page"))               /* the knobs' page shown (0 the scene's, Volume, Nature, 3 Music) */
         got = amb.page;
     else if (!strcmp(what, "tweaks"))             /* the scene's tweaked moods, a bit each */
         got = proj.tweak[SCENES[proj.scene % NSCENES]->slot & 3];
@@ -712,34 +632,9 @@ static int expect(const char *what, const char *val)
         sent_tot = 0.0;
         send_us = 0.0;
         sent_frames = 0;
-    } else if (!strcmp(what, "moonjump"))           /* Hotaru: the most the moon moved in one frame (px x10),
-                                                  * while up, since the last look */
-        got = ht_jump_max, ht_jump_max = 0;
-    else if (!strcmp(what, "progsframe"))         /* the most journal programs in one frame (a save a piece a
+    } else if (!strcmp(what, "progsframe"))         /* the most journal programs in one frame (a save a piece a
                                                   * frame in a scene, the key lights scanned between) */
         got = jr_progs_max;
-    else if (!strcmp(what, "raindrops"))          /* Koi: drops seen and heard landing on the pond */
-        got = (long)kp.raindrops;
-    else if (!strcmp(what, "rainnow"))            /* how rainy the scene is now, 0 .. 100 (eased; Koi, Hotaru) */
-        got = (long)((amb.sc == &SCENE_KOI ? kp.rain : ht.rain) * 100.0f + 0.5f);
-    else if (!strcmp(what, "pings"))              /* Hotaru: star glints heard */
-        got = (long)ht.pings;
-    else if (!strcmp(what, "weathers"))           /* Hotaru: the weather chosen (each night, and changes) */
-        got = (long)ht.weathers;
-    else if (!strcmp(what, "wx"))                 /* Hotaru: the weather now: 0 clear, 1 mist, 2 rain */
-        got = ht.wx;
-    else if (!strcmp(what, "depthsent"))          /* Hotaru: the filter asked for (Depth and the weather's) */
-        got = ht.depth_sent;
-    else if (!strcmp(what, "koifrogs"))           /* Koi: frogs on the pads, their plops, breezes */
-        got = (int)kp.frogs;
-    else if (!strcmp(what, "plops"))
-        got = (int)kp.plops;
-    else if (!strcmp(what, "breezes"))
-        got = (int)kp.breezes;
-    else if (!strcmp(what, "pebbles"))            /* Koi: pebbles tossed (black keys) */
-        got = (int)kp.pebbles;
-    else if (!strcmp(what, "knocks"))             /* Koi: the shishi-odoshi's knocks */
-        got = (int)kp.knocks;
     else if (!strcmp(what, "memories"))           /* memory notes played */
         got = (int)cd.memories;
     else if (!strcmp(what, "heavies"))            /* heavy falls the conductor has sounded */
@@ -754,7 +649,20 @@ static int expect(const char *what, const char *val)
         got = fm_voice_held(FM_VOICE_ID + atoi(what + 5));
     else if (!strcmp(what, "midiout"))            /* a scene's notes sent out over MIDI (LFO): 0 off, 1 on */
         got = proj.midi_out;
-    else if (!strcmp(what, "owls2"))              /* Boreal: owl calls */
+    else if (!strcmp(what, "aulanded"))           /* Automne: leaves landed (near); gusts; keys; animal calls; leaves
+                                                  * falling now */
+        got = (long)au.landed;
+    else if (!strcmp(what, "augusts"))
+        got = (long)au.gusts;
+    else if (!strcmp(what, "aukeys"))
+        got = (long)au.keys;
+    else if (!strcmp(what, "aucalls"))
+        got = (long)au.calls;
+    else if (!strcmp(what, "leaves")) {
+        int i;
+        for (got = 0, i = 0; i < AU_NLEAF; i++)
+            got += au_l[i].on;
+    } else if (!strcmp(what, "owls2"))              /* Boreal: owl calls */
         got = (long)bo.owls;
     else if (!strcmp(what, "basses"))             /* Boreal: bass drone notes begun */
         got = (long)bo.basses;
@@ -778,8 +686,6 @@ static int expect(const char *what, const char *val)
         got = (long)(bo.aur * 100.0f);
     else if (!strcmp(what, "cloud"))              /* Boreal: the storm's cloud, x 100 */
         got = (long)(bo.cloud * 100.0f);
-    else if (!strcmp(what, "landed"))             /* Sakura: petals that have landed */
-        got = (int)sk.landed;
     else if (!strcmp(what, "kept"))               /* the scene's picture is kept (REC) */
         got = 0;                                   /* (nothing is kept) */
     else if (!strcmp(what, "regrows"))            /* new pictures grown in this scene (PLAY, nights) */
@@ -812,6 +718,12 @@ static int expect(const char *what, const char *val)
         got = ((int)lroundf((cd_cents(0) + 900.0f) / 100.0f) % 12 + 12) % 12;
     else if (!strcmp(what, "chord"))
         got = cd.chord;
+    else if (!strcmp(what, "chordtones")) {       /* how many notes an octave the chord has (3 triad, 2 fifth, 4 seventh) */
+        int m = cd_chord_mask();
+        for (got = 0; m; m >>= 1)
+            got += m & 1;
+    } else if (!strcmp(what, "west"))             /* the scale: 0 five notes, 1 Major, 2 Minor, 3 Phrygian */
+        got = cd.west;
     else if (!strcmp(what, "scalenow"))
         got = cd.scale_cur;
     else if (!strncmp(what, "knob", 4))           /* knobN: the current scene's saved knob N (0..7) */
@@ -963,13 +875,6 @@ int main(int argc, char **argv)
             wav_close();
         else if (host_extra_cmd(cmd, a, b, dir))
             ;
-        else if (!strcmp(cmd, "koifrog")) {     /* Koi: each frog's state (0 in the water, 1 hopping on, 2 sitting,
-                                                     * 3 hopping off) and place */
-            int i;
-            for (i = 0; i < KP_NFROG; i++)
-                printf("  koifrog %d: %d %.0f %.0f from-open %d into-open %d\n", i, kp_fg[i].st, kp_fg[i].x, kp_fg[i].y,
-                       kp_open(kp_fg[i].x0, kp_fg[i].y0), kp_open(kp_fg[i].x1, kp_fg[i].y1));
-        }
         else if (!strcmp(cmd, "peakreset"))
             peak_out = 0.0f;
         else if (!strcmp(cmd, "shot")) {
@@ -1028,45 +933,6 @@ int main(int argc, char **argv)
             while (n-- > 0)
                 cd_dawn();
             run_ms(100);
-        } else if (!strcmp(cmd, "dayat")) {         /* dayat F: the time of day now (0 dawn .. 0.25 noon .. 0.5 dusk; for
-                                                  * looking at a time's picture) */
-            sk.day = kp.day = (float)atof(a);
-            run_ms(100);
-        } else if (!strcmp(cmd, "koiset")) {       /* koiset I V X:Y: Koi's koi I, variety V (KV_*; +100 a butterfly
-                                                  * koi), at X, Y, heading right, at the surface, hovering (a picture
-                                                  * of the varieties: tools/koi_sheet) */
-            int i = atoi(a) % KP_MAXK, v = atoi(b), sg;
-            float x = 120.0f, y = 124.0f;
-            sscanf(c, "%f:%f", &x, &y);
-            kp_koi_new(i, x, y);
-            kp_paint(&kp_k[i], v % 100);
-            kp_k[i].bfly = (uint8_t)(v >= 100);
-            kp_k[i].size = 1.0f;
-            kp_k[i].h = 0.0f;
-            kp_k[i].z = 0.05f;
-            kp_k[i].zv = 0.0f;
-            kp_k[i].v = 0.0f;
-            kp_k[i].st = 1;
-            kp_k[i].stt = 1e6f;
-            kp_k[i].full = 1e6f;
-            for (sg = 0; sg < KP_NSEG; sg++) {
-                kp_k[i].x[sg] = x - (float)sg * 3.0f;
-                kp_k[i].y[sg] = y;
-            }
-        } else if (!strcmp(cmd, "koilist")) {      /* koilist: Koi's koi, their varieties and sizes, printed */
-            int i;
-            printf("  koi:");
-            for (i = 0; i < KP_MAXK; i++)
-                if (kp_k[i].on)
-                    printf(" %d(%.2f)", kp_k[i].var, kp_k[i].size);
-            printf("\n");
-        } else if (!strcmp(cmd, "koioff")) {       /* koioff: no koi, no food (before koiset) */
-            int i;
-            for (i = 0; i < KP_MAXK; i++)
-                kp_k[i].on = 0;
-            for (i = 0; i < KP_MAXF; i++)
-                kp_f[i].on = 0;
-            kp.call_t = 0.0f;
         } else if (!strcmp(cmd, "oldsound"))       /* oldsound N: scene slot N's knobs as if saved before its sounds
                                                   * changed (proj.sound[N] = 0): the next save and boot renew them */
             proj.sound[atoi(a) & 3] = 0;

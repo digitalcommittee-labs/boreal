@@ -59,6 +59,13 @@ static const uint8_t CD_LOOP_LEN[CD_NLOOP] = {13, 17, 23, 29};
 #define CD_HEAVY (FM_VOICE_ID + 40)
 
 static const uint8_t CD_CHORDS[5][3] = {{0, 2, 4}, {0, 3, 4}, {1, 3, 0}, {2, 4, 1}, {0, 2, 3}};   /* degrees 0..4 */
+/* the seven-note scales (the Key page's Major, Minor, Phrygian, or a mood's): the conductor's own, over the
+ * instrument's first note as their tonic; their degrees in semitones. Their five chords' roots: I, IV, V, vi, ii */
+#define CD_MAJOR 10                                     /* (scale ids past the engine's SC_*: never sent to it) */
+#define CD_MINOR 11
+#define CD_PHRYG 12
+static const uint8_t CD_STEPS[3][7] = {{0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10}, {0, 1, 3, 5, 7, 8, 10}};
+static const uint8_t CD_ROOT7[5] = {0, 3, 4, 5, 1};
 
 static struct {
     float tokens, rate;                    /* notes available, notes a second */
@@ -105,6 +112,8 @@ static struct {
     float m_key;                           /* the mood's key and scale (cd_tune), for the Key page's Mood again */
     int m_scale;
     int scale_cur, change_mode, dawns;     /* the drift's scale (the engine's for now), off/slow/often, dawns seen */
+    int west;                              /* 0: a five-note scale (the engine's); 1..3: Major, Minor, Phrygian */
+    int cmask_key, cmask;                  /* the chord's notes (a bit a degree), and what they were made for */
     int drone_wait;                        /* ms until the drone glides to a new key or scale (the engine's turn) */
     uint32_t light_since;                  /* Natural: since when the light's scale has differed (0: it does not) */
     int light_now;                         /* Natural just chosen: the light's scale at once */
@@ -127,15 +136,36 @@ static float cd_koff(void)
 /* the Key page's scale (proj.scale 1..3: Yo, In, Min'yo), else s (the mood's, or the light's) */
 static int cd_scale_of(int s)
 {
-    static const int8_t S[3] = {SC_YO, SC_IN, SC_MINYO};
-    return proj.scale && proj.scale <= 3u ? S[proj.scale - 1u] : s;
+    static const int8_t S[6] = {SC_YO, SC_IN, SC_MINYO, CD_MAJOR, CD_MINOR, CD_PHRYG};
+    return proj.scale && proj.scale <= 6u ? S[proj.scale - 1u] : s;
 }
+/* a scale taken: the engine's (it tunes the instrument), or one of the conductor's own (the engine keeps its own:
+ * the tonic) */
+static void cd_set_scale(int s)
+{
+    cd.scale_cur = s;
+    cd.west = s >= CD_MAJOR && s <= CD_PHRYG ? s - CD_MAJOR + 1 : 0;
+    fm_set(P_SCALE, cd.west ? proj.par[P_SCALE] : s);
+}
+static int cd_nd(void) { return cd.west ? 7 : 5; }   /* notes an octave */
 static int cd_drift(void) { return proj.drift < 2u ? proj.drift ^ 1u : 2; }   /* 0 off, 1 slow, 2 often */
 
 /* a note's pitch: white key k of the scale (beyond the 16 keys, by octaves: five notes an octave) */
 static float cd_cents(int white)
 {
     float o = 0.0f;
+    if (cd.west) {                             /* (seven notes an octave, over the instrument's first note) */
+        int d = white;
+        while (d >= 7) {
+            d -= 7;
+            o += 1200.0f;
+        }
+        while (d < 0) {
+            d += 7;
+            o -= 1200.0f;
+        }
+        return fm_key_cents(0) + 100.0f * (float)CD_STEPS[cd.west - 1][d] + o + cd_koff();
+    }
     while (white >= FM_NWHITE) {
         white -= 5;
         o += 1200.0f;
@@ -146,13 +176,61 @@ static float cd_cents(int white)
     }
     return fm_key_cents(white) + o + cd_koff();
 }
+static int cd_root(void) { return cd.west ? CD_ROOT7[cd.chord] : CD_CHORDS[cd.chord][0]; }
+/* the chord's notes, as the Key page's Chord asks (proj.chord_type): Triad (three), Fifth (the root and its fifth),
+ * Seventh (the triad and a seventh). In a five-note scale the triad is the old table's; its fifth and seventh are
+ * the scale's notes nearest 700 and 1000..1100 cents over the root */
+static int cd_chord_mask(void)
+{
+    int key = cd.chord | cd.west << 4 | (int)proj.chord_type << 8 | cd.scale_cur << 12, m = 0, r = cd_root(), t,
+        nd = cd_nd(), i;
+    if (key == cd.cmask_key && cd.cmask)
+        return cd.cmask;
+    t = proj.chord_type <= 2u ? (int)proj.chord_type : 0;
+    if (cd.west) {
+        m = 1 << r | 1 << ((r + 4) % 7);
+        if (t != 1)
+            m |= 1 << ((r + 2) % 7);
+        if (t == 2)
+            m |= 1 << ((r + 6) % 7);
+    } else {
+        float rc = fm_key_cents(r);
+        for (i = 0; i < 3; i++)
+            if (t != 1 || i == 0)
+                m |= 1 << CD_CHORDS[cd.chord][i];
+        if (t >= 1) {                          /* (the fifth, and for Seventh a seventh: nearest in the scale) */
+            int bf = -1, bs = -1;
+            float df = 1e9f, ds = 1e9f;
+            for (i = 0; i < 5; i++) {
+                float c = fm_key_cents(i) - rc;
+                while (c < 0.0f)
+                    c += 1200.0f;
+                while (c >= 1200.0f)
+                    c -= 1200.0f;
+                if (fm_fabsf(c - 700.0f) < df) {
+                    df = fm_fabsf(c - 700.0f);
+                    bf = i;
+                }
+                if (c > 900.0f && fm_fabsf(c - 1050.0f) < ds) {
+                    ds = fm_fabsf(c - 1050.0f);
+                    bs = i;
+                }
+            }
+            if (bf >= 0 && df < 120.0f)
+                m |= 1 << bf;
+            if (t == 2 && bs >= 0)
+                m |= 1 << bs;
+        }
+    }
+    (void)nd;
+    cd.cmask = m;
+    cd.cmask_key = key;
+    return m;
+}
 static int cd_in_chord(int white)
 {
-    int d = white % 5, i;
-    for (i = 0; i < 3; i++)
-        if (CD_CHORDS[cd.chord][i] == d)
-            return 1;
-    return 0;
+    int nd = cd_nd(), d = ((white % nd) + nd) % nd;
+    return (cd_chord_mask() >> d) & 1;
 }
 
 /* the drone's two notes, kept low and warm ("a little too high pitched at times"): the root
@@ -164,9 +242,9 @@ static int cd_in_chord(int white)
 #define CD_DRONE_TOP (-165.0f)
 static void cd_drone_pick(int *lo, int *hi)
 {
-    int root = CD_CHORDS[cd.chord][0], k, best = root, pass;
+    int root = cd_root(), k, best = root, pass;
     float bd = 1e9f, r;
-    for (k = root; k < FM_NWHITE; k += 5) {
+    for (k = root; k < FM_NWHITE; k += cd_nd()) {
         float c = cd_cents(k), d = c < CD_DRONE_LO ? CD_DRONE_LO - c : c > CD_DRONE_HI ? c - CD_DRONE_HI : 0.0f;
         d = d * 4.0f + fm_fabsf(c + 1049.0f) * 0.001f;          /* in the window first, then nearest ~240 Hz */
         if (d < bd) {
@@ -341,8 +419,7 @@ static void cd_motif_shift(void)            /* the chord moved: one or two notes
 static void cd_drift_home(void)
 {
     cd.key_off = 0.0f;
-    cd.scale_cur = proj.par[P_SCALE];
-    fm_set(P_SCALE, cd.scale_cur);
+    cd_set_scale(proj.par[P_SCALE]);
     cd.drone_wait = 60;
 }
 static void cd_change_mode(int m) { cd.change_mode = m < 0 ? 0 : m > 2 ? 2 : m; }
@@ -369,8 +446,7 @@ static void cd_tune(int scale, float key_off)
     if (cd.key_off == key_off && cd.scale_cur == scale)
         return;
     cd.key_off = key_off;
-    cd.scale_cur = scale;
-    fm_set(P_SCALE, scale);
+    cd_set_scale(scale);
     for (j = 0; j < CD_NECHO; j++)            /* nothing of the old key echoes into the new */
         cd.echo[j].at = 0;
     cd.drone_wait = 60;
@@ -427,6 +503,7 @@ static void cd_init(uint32_t seed)
     cd.quiet_next = 240.0f + 240.0f * (float)(seed % 991u) / 991.0f;
     cd.chord_left_ms = 60000 + (int)(seed % 60000u);
     cd.scale_cur = proj.par[P_SCALE];
+    cd.west = 0;
     cd.light_now = 1;                         /* (Natural: the light's scale from the start) */
 }
 
@@ -598,8 +675,8 @@ static int cd_note(float pos, float strength, int dur_ms, int part)
     cd.last_deg = k;
     cd.notes++;
     c = cd_cents(k);
-    if (sc_frand() < 0.3f * cd.echo_amt && k + 5 < FM_NWHITE)
-        c = cd_cents(k + 5);                  /* the echo an octave up (five white keys) */
+    if (sc_frand() < 0.3f * cd.echo_amt && k + cd_nd() < FM_NWHITE)
+        c = cd_cents(k + cd_nd());            /* the echo an octave up (five white keys; seven) */
     cd_echo_add(c, vel, cd_pan(pos), part);
     return 1;
 }
@@ -628,7 +705,7 @@ static int cd_note_key(int k, float pos, float strength, int dur_ms, int part, u
     cd.last_deg = k;
     cd.notes++;
     if (sc_frand() < 0.3f * cd.echo_amt && k + 5 <= 25)
-        c = cd_cents(k + 5);
+        c = cd_cents(k + cd_nd());
     cd_echo_add(c, vel, cd_pan(pos), part);
     return 1;
 }
@@ -651,8 +728,7 @@ static void cd_light(int scale)
         return;
     cd.light_now = 0;
     cd.light_since = 0;
-    cd.scale_cur = scale;
-    fm_set(P_SCALE, scale);
+    cd_set_scale(scale);
     for (j = 0; j < CD_NECHO; j++)            /* nothing of the old scale echoes into the new */
         cd.echo[j].at = 0;
     cd.drone_wait = 60;
@@ -683,7 +759,7 @@ static int cd_swell(float pos, float strength, int dur_ms) { return cd_note(pos,
 static int cd_heavy(float pos, float strength)
 {
     int vel;
-    float c = cd_cents(CD_CHORDS[cd.chord][0]);
+    float c = cd_cents(cd_root());
     if (cd.now_ms - cd.heavy_ms < 4000u && cd.heavy_ms)
         return 0;
     cd.heavy_ms = cd.now_ms;
@@ -708,7 +784,7 @@ static int cd_touch(float pos, float strength)
         return 0;
     k = cd.last_deg + 2;
     while (k >= FM_NWHITE)
-        k -= 5;
+        k -= cd_nd();
     fm_voice(CD_RUN + (cd.run_n++ & 7), 3, cd_cents(k), 28 + (int)(40.0f * fm_clampf(strength, 0.0f, 1.0f)), cd_pan(pos), 400);
     cd.notes++;
     return 1;
@@ -877,6 +953,7 @@ static void cd_stop(void)
 {
     int i;
     cd.key_off = 0.0f;
+    cd.west = 0;
     fm_set(P_SCALE, proj.par[P_SCALE]);       /* the instrument's scale, whatever the drift did */
     cd.drone_on = 0;
     fm_part_keep(2, 0);

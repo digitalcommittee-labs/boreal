@@ -93,7 +93,7 @@ void fm_param_text(int p, int v, char *b)
 
 /* ----------------------------------------------------------- commands --- */
 enum { C_SET, C_KEY, C_NOTE, C_ORN, C_BEND, C_PANIC, C_PATCH, C_VOICE, C_VOICE_OFF, C_PART, C_GLIDE, C_BED, C_BED_MOD, C_BED_STYLE,
-       C_VOICE_ALL_OFF, C_TAPE, C_SCENE_GAIN, C_FROG, C_DEPTH, C_DROP };
+       C_VOICE_ALL_OFF, C_TAPE, C_SCENE_GAIN, C_FROG, C_DEPTH, C_DROP, C_CALL };
 typedef struct {
     uint8_t c, a;
     int16_t b;
@@ -201,6 +201,12 @@ void fm_drop(int vel, int pan, int pad)              /* a raindrop seen landing:
 }
 void fm_bird(int slot, int seg, int vel, int pan, int rate_pct) { fm_frog(slot, (seg & 255) | 256, vel, pan, rate_pct); }
 void fm_shot(int slot, int set, int seg, int vel, int pan, int rate_pct) { fm_frog(slot, (seg & 255) | (set << 8), vel, pan, rate_pct); }
+void fm_call(int kind, int vel, int pan)
+{
+    vel = vel < 1 ? 1 : vel > 127 ? 127 : vel;
+    pan = pan < 0 ? 0 : pan > 127 ? 127 : pan;
+    post(C_CALL, kind, vel | pan << 7, 0.0f);
+}
 void fm_scene_gain(int pct) { post(C_SCENE_GAIN, 0, pct < 25 ? 25 : pct > 400 ? 400 : pct, 0.0f); }
 void fm_voice_off(int id)
 {
@@ -854,6 +860,7 @@ static void drain(void)
         case C_BED_STYLE: bed_style(c.a, c.b); break;
         case C_FROG: shot_start(c.a, c.b, c.vel, c.pan, c.f); break;
         case C_DROP: bed_drop(c.vel, c.pan, c.what); break;
+        case C_CALL: calls_go(c.a, c.b & 127, c.b >> 7); break;
         case C_TAPE: tape_target = (float)c.b * 0.01f; break;
         case C_DEPTH: depth_target = (float)c.b * 0.01f; break;
         case C_SCENE_GAIN:                         /* the scenes' loudness over the level (smoothed with it) */
@@ -868,6 +875,8 @@ static void drain(void)
             for (i = 0; i < FM_NSHOT; i++)              /* and the frogs' calls */
                 bed.shot[i].data = 0;
             bed.drip = 0;                          /* and a shower's drips (the scene is left) */
+            for (i = 0; i < CALL_N; i++)           /* and the animals' calls */
+                call[i].len = call[i].n;
             break;
         }
         case C_PATCH:

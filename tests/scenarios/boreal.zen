@@ -1,14 +1,8 @@
 # Boreal: a winter night; snow falls (a near flake landing is a note), the northern lights surge (a swell),
 # white keys play and flare the lights, black keys swell, the top one a gust
-# (ZEN-1 boots into Sakura; PRESETS three times: Boreal)
-wait 800
-spin PRESET 1
-wait 300
-spin PRESET 1
-wait 300
-spin PRESET 1
-wait 1500
-expect scene 3
+# (it boots into Boreal, the first scene)
+wait 2300
+expect scene 0
 expect knob1 30
 expect knob9 35
 expect knob12 55
@@ -65,7 +59,7 @@ wav boreal_abyss_growl.wav
 wait 40000
 wavstop
 shot boreal_soundpage.png
-# the Wild page: Fire, louder; owls often (the bar has gone: FX from the first page again, seven)
+# the Wild page: Fire, louder; the loon, often (the bar has gone: FX from the first page again, seven)
 tap FX
 tap FX
 tap FX
@@ -78,18 +72,20 @@ spin K1 -1
 expect knob24 1
 spin K2 20
 expect knob25 60
-spin K3 60
-expect knob26 85
+spin K3 1
+expect knob26 2
+spin K4 70
+expect knob27 100
 wav boreal_fire.wav
 wait 60000
 wavstop
 expect owls2 >0
 shot boreal_wildpage.png
 # kept across a scene change and back (by scene, not by mood)
-midi C0 00 00
+midi C0 01 00
 wait 2500
-expect npage 5
-midi C0 03 00
+expect scene 1
+midi C0 00 00
 wait 2500
 expect knob20 1
 expect knob24 1

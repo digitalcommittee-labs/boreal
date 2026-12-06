@@ -73,6 +73,9 @@ void fm_voice(int id, int part, float cents, int vel, int pan, int dur_ms);
 void fm_voice_off(int id);
 /* (main loop) a scene note as it is asked for, and let go: the ambient glue's MIDI out listens here (0: none) */
 extern void (*fm_voice_tap)(int id, int part, float cents, int vel, int dur_ms);
+/* an animal across the lake, synthesized (calls.c): FM_CALL_*, its loudness 1..127, its pan 0..127 */
+enum { FM_CALL_LOON, FM_CALL_WOLF, FM_CALL_FROG, FM_NCALL };
+void fm_call(int kind, int vel, int pan);
 extern void (*fm_voice_off_tap)(int id);
 void fm_voice_all_off(void);                     /* every scene note lets go: one command (a scene's leave) */
 void fm_tape(int pct);                           /* tape warmth 0..100: softer highs, a ducked hiss, wow (scenes) */

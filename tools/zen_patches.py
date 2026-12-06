@@ -208,6 +208,36 @@ PATCHES = [
         op(r=(99, 30, 20, 30), l=(99, 84, 0, 0), ol=80, det=12),                    # OP5: the chorus
         op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),                               # OP6: off
     ], fb=0, oks=0, lfs=30, lfd=0, lpmd=0, lamd=0, lks=0, lfw=0, lpms=0, trnsp=24)),
+    # ---- the notes' new instruments (Boreal's and Automne's Instrument)
+    # Rhodes: the classic FM electric piano (after the DX7's E.PIANO 1): a tine's bright "ding" from a 14x modulator
+    # gone in a moment, two warm stacks a few cents apart (velocity bites: harder, more bark), a slow tremolo.
+    ("RHODES", voice("Rhodes", 5, [
+        op(r=(96, 25, 25, 67), l=(99, 75, 0, 0), ol=99, kvs=2),                     # OP1 carrier: the tine
+        op(r=(95, 50, 35, 78), l=(99, 75, 0, 0), ol=58, fc=14, kvs=7),              # OP2: its ding
+        op(r=(95, 20, 20, 50), l=(99, 95, 0, 0), ol=99, det=6, kvs=2, ams=1),       # OP3 carrier: the body
+        op(r=(95, 29, 20, 50), l=(99, 95, 0, 0), ol=86, fc=1, kvs=6),               # OP4: its bark
+        op(r=(95, 20, 20, 50), l=(99, 95, 0, 0), ol=99, det=9, kvs=2, ams=1),       # OP5 carrier: the body, apart
+        op(r=(95, 29, 20, 50), l=(99, 95, 0, 0), ol=76, fc=1, kvs=5),               # OP6: warmth (feedback)
+    ], fb=6, oks=1, lfs=34, lfd=33, lpmd=0, lamd=12, lks=0, lfw=4, lpms=0, trnsp=24)),
+    # Piano: a soft felt piano: a quick hammer (a 5x modulator gone in a few tens of ms), a fundamental ringing a few
+    # seconds, a slightly detuned second string, an octave partial fading first; brighter when struck harder.
+    ("PIANO", voice("Piano", 5, [
+        op(r=(99, 38, 24, 45), l=(99, 82, 0, 0), ol=98, kvs=2),                     # OP1 carrier: the string
+        op(r=(99, 55, 30, 50), l=(99, 62, 0, 0), ol=68, fc=1, kvs=5),               # OP2: its tone, brighter struck
+        op(r=(99, 38, 24, 45), l=(99, 80, 0, 0), ol=88, det=9, kvs=2),              # OP3 carrier: the second string
+        op(r=(99, 80, 40, 60), l=(99, 30, 0, 0), ol=56, fc=5, kvs=6),               # OP4: the hammer
+        op(r=(99, 48, 30, 50), l=(99, 70, 0, 0), ol=74, fc=2, kvs=3),               # OP5 carrier: the octave
+        op(r=(99, 60, 40, 60), l=(99, 50, 0, 0), ol=50, fc=1, kvs=4),               # OP6: a little edge
+    ], fb=2, oks=1, lfs=30, lfd=0, lpmd=0, lamd=0, lks=0, lfw=0, lpms=0, trnsp=24)),
+    # Sine: a pure sine, a soft attack and a long ring (a glass struck softly, a tuning fork).
+    ("SINE", voice("Sine", 5, [
+        op(r=(80, 30, 22, 35), l=(99, 86, 0, 0), ol=99, kvs=1),                     # OP1 carrier: the sine
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+    ], fb=0, oks=0, lfs=30, lfd=0, lpmd=0, lamd=0, lks=0, lfw=0, lpms=0, trnsp=24)),
     # (Hotaru's Frog and Owl patches went: recordings call now; the shakuhachi the owl
     # replaced had fixed-frequency operators, "Stranger Things creepy")
     # (the earlier Whistle for the bush warbler went: a recording sings now)

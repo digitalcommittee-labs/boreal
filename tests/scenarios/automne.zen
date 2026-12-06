@@ -1,0 +1,70 @@
+# Automne: the boreal forest in autumn; leaves fall (one landing on the water a note and its ripple), gusts tear
+# flurries loose with a swell, a loon on the lake, geese now and then; seven pages
+wait 800
+spin PRESET 1
+wait 2500
+expect scene 1
+expect knob2 0
+expect part1 118
+expect npage 7
+expect textfit 0
+wav automne_natural.wav
+wait 60000
+wavstop
+expect aulanded >10
+expect scnotes >8
+shot automne_morning.png
+# Golden: the afternoon, Major
+turn ALGO 2
+wait 40000
+shot automne_golden.png
+# Windy: Minor, the wind taking the leaves
+turn ALGO 1
+wait 30000
+expect augusts >0
+expect leaves >15
+shot automne_windy.png
+wav automne_windy.wav
+wait 30000
+wavstop
+# Dusk: Phrygian
+turn ALGO 1
+wait 40000
+shot automne_dusk.png
+# keys: a note, a ripple and leaves; a swell; a gust
+tapkey w6
+tapkey b4
+tapkey b10
+wait 2000
+expect aukeys 3
+# Mist
+turn ALGO -3
+wait 40000
+shot automne_mist.png
+# the animals: each called in turn (Wild page: CC 42 Animals, 43 Calls, every 25 s or so)
+midi B0 2B 7F
+midi B0 2A 30
+wait 60000
+midi B0 2A 40
+wav automne_wolf.wav
+wait 40000
+wavstop
+midi B0 2A 66
+wav automne_frog.wav
+wait 40000
+wavstop
+expect aucalls >3
+expect peak_db_max <0
+expect nvoices <24
+tap GLO
+wait 2000
+shot automne_pixel.png
+tap GLO
+press HOME
+wait 800
+release HOME
+wait 6000
+expect mode 0
+expect nvoices 0
+expect stale 0
+expect race 0

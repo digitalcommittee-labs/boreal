@@ -3,10 +3,13 @@
 wait 1500
 expect mode 1
 expect scene 0
-# a program: Boreal (3), at once
-midi C0 03 00
+# a program: Automne (1), at once, and back to Boreal (0)
+midi C0 01 00
 wait 2500
-expect scene 3
+expect scene 1
+midi C0 00 00
+wait 2500
+expect scene 0
 # CC 21: Activity (knob 1) to the top, then the bottom; CC 1 the same knob
 midi B0 15 7F
 wait 100
@@ -30,10 +33,10 @@ expect knob0 2
 midi B0 14 7F
 wait 200
 expect knob0 4
-# CC 22: Instrument (a list of five: Ice .. Koto)
+# CC 22: Instrument (a list of eight: Ice .. Koto)
 midi B0 16 7F
 wait 100
-expect knob2 4
+expect knob2 7
 midi B0 16 00
 wait 100
 expect knob2 0
@@ -80,10 +83,10 @@ wait 20000
 tap LFO
 wait 100
 expect midiout 0
-# back in Sakura by program; the knobs there too
-midi C0 00 00
+# in Automne by program; the knobs there too
+midi C0 01 00
 wait 2500
-expect scene 0
+expect scene 1
 midi B0 15 7F
 wait 100
 expect knob1 100

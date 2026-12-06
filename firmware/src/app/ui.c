@@ -112,11 +112,9 @@ static void knob_set(int p, int v);
 #include "scene.h"
 #include "../dsp/zen_patches.h"                 /* ZEN-1's own patch ids (ZN_SOFT_PAD ...) */
 #include "conductor.c"
-#include "scene_sakura.c"
-#include "scene_koi.c"
-#include "scene_hotaru.c"
 #include "scene_boreal.c"
-static const scene_t *const SCENES[] = {&SCENE_SAKURA, &SCENE_KOI, &SCENE_HOTARU, &SCENE_BOREAL};   /* (the Bench load test went:
+#include "scene_automne.c"
+static const scene_t *const SCENES[] = {&SCENE_BOREAL, &SCENE_AUTOMNE};   /* (the Bench load test went:
                                                                                      * "jarring" between scenes; its slot 1 is free) */
 #define NSCENES ((int)(sizeof SCENES / sizeof SCENES[0]))
 
@@ -932,26 +930,37 @@ static void amb_reset_tick(uint32_t now)           /* stayed on Reset 2 s: the m
  * Moving, Slow): Key a fixed key (C..B), Scale one of the three, Chord held on the home chord, Drift the
  * key's own moves in Natural (off, every third dawn, every dawn). Kept in the project (proj.key ..) */
 static uint8_t *const AMB_KEYP[4] = {&proj.key, &proj.scale, &proj.chord, &proj.drift};
-static const uint8_t AMB_KEYN[4] = {13, 4, 2, 3}, AMB_KEYO[4] = {0, 13, 17, 19};
+/* the Key page: Key; Scale (the mood's, three five-note, three seven-note); Chord (Triad, Fifth, Seventh, moving
+ * with the music or held on the home chord: kept as proj.chord_type and proj.chord); Drift */
+static const uint8_t AMB_KEYN[4] = {13, 7, 6, 3}, AMB_KEYO[4] = {0, 13, 20, 26};
 static const char *const AMB_KEYS[] = {"Mood", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
-                                       "Mood", "Yo", "In", "Min'yo", "Moving", "Held", "Off", "Slow", "Often",
+                                       "Mood", "Yo", "In", "Min'yo", "Major", "Minor", "Phrygian",
+                                       "Triad", "Fifth", "Seventh", "Held Triad", "Held Fifth", "Held 7th",
+                                       "Off", "Slow", "Often",
                                        "Key", "Scale", "Chord", "Drift"};
+#define AMB_KEYNAME 29
 static int amb_key_val(int j)                      /* (Drift kept as 0 slow, 1 off, 2 often: zero as made) */
 {
     int v = *AMB_KEYP[j];
+    if (j == 2)
+        v = (proj.chord ? 3 : 0) + (proj.chord_type <= 2u ? proj.chord_type : 0);
     v = j == 3 && v < 2 ? v ^ 1 : v;
     return v < AMB_KEYN[j] ? v : 0;
 }
 static void amb_key_turn(int j, int32_t e)
 {
     int v = (amb_key_val(j) + (int)e % AMB_KEYN[j] + AMB_KEYN[j]) % AMB_KEYN[j];   /* (round, as every list) */
-    *AMB_KEYP[j] = (uint8_t)(j == 3 && v < 2 ? v ^ 1 : v);
+    if (j == 2) {
+        proj.chord = (uint8_t)(v >= 3);
+        proj.chord_type = (uint8_t)(v % 3);
+    } else
+        *AMB_KEYP[j] = (uint8_t)(j == 3 && v < 2 ? v ^ 1 : v);
     cd_retune();
 }
 static void amb_knob_text(int i, char *n, char *v) /* a knob's name and value, the Mood's Reset in its place */
 {
     if (i >= SC_KEY0 && i < SC_EXT0) {
-        copy_str(n, AMB_KEYS[22 + i - SC_NUSED], 11);
+        copy_str(n, AMB_KEYS[AMB_KEYNAME + i - SC_NUSED], 11);
         copy_str(v, AMB_KEYS[AMB_KEYO[i - SC_NUSED] + amb_key_val(i - SC_NUSED)], 11);
         return;
     }
