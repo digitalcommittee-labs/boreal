@@ -8,7 +8,7 @@
  * In Natural the day goes round in half an hour: misty dawn, the clear morning, golden afternoon, dusk.
  *
  *   KNOB 1 Activity   2 Instrument (Piano, Rhodes, Sine, Kalimba, Music Box, Vibes, Handpan, Harp, Koto, Mallet,
- *                     Bell, Ice, Furin)   3 Space (reverb)
+ *                     Bell, Ice, Furin)   3 Cutoff (the drone's low pass; the reverb fixed at 80)
  *   MIX: Notes, Drone, Air, Pad (the swells' level)
  *   NATURE: Wind (how often it gusts), Mist, Air Type, Leaves (how many fall)
  *   MUSIC: Echo, Warmth, Phrases (Free, Loops), Tide
@@ -41,8 +41,8 @@ enum { AK_MOOD, AK_ACT, AK_TONE, AK_SPACE, AK_NOTES, AK_DRONE, AK_AIR, AK_PADL, 
        AK_DEPTH, AK_WIND, AK_MIST, AK_MELODY, AK_ARC,
        AK_PAD = SC_EXT0, AK_BASS, AK_BASST, AK_DRONET, AK_NATURE, AK_NATVOL, AK_WILD3, AK_WILD4,
        AK_PADMODE, AK_VOICING, AK_PADOCT, AK_RESTS, AK_ANIMAL, AK_ANIVOL, AK_CALLS };
-static const int16_t AU_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default; SPACE is the reverb (P_REVERB) */
-    {0, 4, 1, 0}, {0, 100, 1, 30}, {0, AU_NTONE - 1, 1, 0}, {0, 0, 0, 0},     /* Mood, Activity, Instrument, Space */
+static const int16_t AU_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default */
+    {0, 4, 1, 0}, {0, 100, 1, 30}, {0, AU_NTONE - 1, 1, 0}, {0, 100, 1, 70},  /* Mood, Activity, Instrument, Cutoff */
     {0, 100, 1, 55}, {0, 100, 1, 35}, {0, 100, 1, 30}, {0, 100, 1, 40},       /* Notes, Drone, Air, Pad */
     {0, 3, 1, FM_AIR_BREEZE}, {0, 100, 1, 45}, {0, 100, 1, 45}, {0, 100, 1, 15},   /* Air Type, Leaves, Echo, Warmth */
     {0, 100, 1, 35}, {0, 100, 1, 40}, {0, 1, 1, 0}, {0, 100, 1, 50},          /* Wind, Mist, Phrases, Tide */
@@ -636,6 +636,7 @@ SC_SMALL static void au_enter(uint32_t seed, int16_t *kv)
     fm_part_release(5, 4000);
     fm_part_release(7, 7000);
     fm_part_keep(7, 1);
+    fm_part_cutoff(2, kv[AK_SPACE]);                  /* the drone's Cutoff */
     au_mix_levels();
     cd_drone(1);
     cd_pad_set(kv[AK_PADMODE], kv[AK_VOICING], kv[AK_PADOCT]);
@@ -657,6 +658,7 @@ SC_SMALL static void au_leave(void)
         fm_voice_off(AU_ID_BASS + au.bass.bank);
     au.bass.on = 0;
     fm_part_keep(7, 0);
+    fm_part_cutoff(2, 100);
     cd_stop();
     fm_tape(0);
     fm_depth(0);
@@ -796,16 +798,11 @@ SC_SMALL static void au_knob(int i, int32_t e)
         int m = sc_mood_base(au.kv[AK_MOOD], AU_NMOOD), j;
         (void)e;
         for (j = 1; j < SC_NUSED; j++)
-            if (j != AK_SPACE)
-                au_knob(j, 0);
+            au_knob(j, 0);
         cd_tune(AU_MOOD_SCALE[m], AU_MOOD_KEY[m]);
         au.hold = AU_MOOD_DAY[m];
         au_mix_levels();
         au_depth_send();
-        return;
-    }
-    if (i == AK_SPACE) {
-        knob_set(P_REVERB, proj.par[P_REVERB] + (int)(e * sc_knob_mul));
         return;
     }
     if (i < 0 || i >= SC_NKNOB || AU_KNOB[i][1] <= AU_KNOB[i][0])
@@ -843,6 +840,7 @@ SC_SMALL static void au_knob(int i, int32_t e)
     }
     sc_knob_turn(&au.kv[i], e, AU_KNOB[i][0], AU_KNOB[i][1], AU_KNOB[i][2]);
     switch (i) {
+    case AK_SPACE: fm_part_cutoff(2, au.kv[i]); break;   /* (the drone's Cutoff) */
     case AK_ACT: cd_activity((float)au.kv[AK_ACT] * 0.01f); break;
     case AK_ECHO: cd_echo_amount((float)au.kv[AK_ECHO] * 0.01f); break;
     case AK_ARC: cd_arc_amount((float)au.kv[AK_ARC] * 0.01f); break;
@@ -855,13 +853,13 @@ SC_SMALL static void au_knob(int i, int32_t e)
 
 SC_SMALL static void au_knob_text(int i, char *name, char *val)
 {
-    static const char *const N[SC_NKNOB] = {"Mood", "Activity", "Instrument", "Space", "Notes", "Drone", "Air", "Pad",
+    static const char *const N[SC_NKNOB] = {"Mood", "Activity", "Instrument", "Cutoff", "Notes", "Drone", "Air", "Pad",
                                             "Air Type", "Leaves", "Echo", "Warmth", "Wind", "Mist", "Phrases",
                                             "Tide", 0, 0, 0, 0, "Pad", "Bass", "Bass Type", "Drone Type", "Nature",
                                             "Nature Vol", 0, 0, "Pad Mode", "Voicing", "Pad Octave", "Rests", "Animals",
                                             "Animal Vol", "Calls", 0};
     static const char *const AIR[4] = {"Soft", "Leaves", "Leaves", "Insects"};
-    if (i < 0 || i >= SC_NKNOB || !N[i] || (i != AK_SPACE && AU_KNOB[i][1] <= AU_KNOB[i][0])) {
+    if (i < 0 || i >= SC_NKNOB || !N[i] || AU_KNOB[i][1] <= AU_KNOB[i][0]) {
         name[0] = val[0] = 0;
         return;
     }
@@ -869,7 +867,6 @@ SC_SMALL static void au_knob_text(int i, char *name, char *val)
     switch (i) {
     case AK_MOOD: copy_str(val, AU_MOOD_NAME[sc_mood_base(au.kv[AK_MOOD], AU_NMOOD)], 11); break;
     case AK_TONE: copy_str(val, AU_TONE_NAME[au.kv[i] % AU_NTONE], 11); break;
-    case AK_SPACE: itoa_u((uint32_t)proj.par[P_REVERB], val); break;
     case AK_AIRIS: copy_str(val, AIR[au.kv[i] & 3], 11); break;
     case AK_MELODY: copy_str(val, au.kv[i] ? "Loops" : "Free", 11); break;
     case AK_PAD: copy_str(val, AU_PAD_NAME[au.kv[i] % AU_NPAD], 11); break;

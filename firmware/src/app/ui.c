@@ -885,8 +885,7 @@ static void amb_mood_go(int m)                     /* to mood m: its knobs, ever
     int j;
     amb_mood_kv(m, kv);
     for (j = 0; j < SC_NUSED; j++)                 /* (the Key page and the extra pages: not a mood's) */
-        if (j != 3)                                /* (Space: the reverb, the instrument's own: not a mood's) */
-            amb.kv[j] = kv[j];
+        amb.kv[j] = kv[j];
     amb.sc->knob(0, 0);
     amb_kv_store();
     mark_dirty();
@@ -1018,12 +1017,14 @@ static void amb_midi_reset(void);
 static void amb_mo_voice(int id, int part, float cents, int vel, int dur_ms);
 static void amb_mo_voice_off(int id);
 static void amb_mo_all_off(void);
-#define AMB_SCENE_GAIN 356                      /* the scenes +11 dB over the instrument (as loud at
+#define AMB_SCENE_GAIN 356
+#define AMB_REVERB 80                              /* the scenes' reverb, fixed (their first page's 4th: the drone's Cutoff) */                      /* the scenes +11 dB over the instrument (as loud at
                                                 * 75 % MASTER as they were at full: the MASTER knob is squared, 0.75^2
                                                 * = -5 dB; it was +6 dB) */
 static void amb_enter(void)
 {
     fm_scene_gain(AMB_SCENE_GAIN);
+    fm_set(P_REVERB, AMB_REVERB);                  /* (the scenes' space: always this; the instrument keeps its own) */
     r8_dark(0);                                    /* (a scene that wants a dark curve asks in its enter) */
     SC_PT_TAGS("");                                /* (its parts: the scene names them in its draw) */
     amb.sc = SCENES[amb_index()];
@@ -1063,6 +1064,7 @@ static void amb_enter(void)
 static void amb_leave(void)
 {
     fm_scene_gain(100);
+    fm_set(P_REVERB, proj.par[P_REVERB]);           /* (the instrument's own reverb again) */
     if (amb.sc)
         amb.sc->leave();
     amb.sc = 0;
@@ -1333,7 +1335,7 @@ static void amb_turn(int n, int enc, int32_t e)
         amb.sc->knob(n, e);
         sc_knob_mul = 1;
         for (j = 1; j < SC_NUSED; j++)
-            moved |= j != 3 && amb.kv[j] != was[j];
+            moved |= amb.kv[j] != was[j];
         if (moved) {                               /* a tweak: the mood the player's now (a word the first time) */
             amb.reset_m = -1;
             if (!amb_tweaked(m)) {
@@ -1547,13 +1549,6 @@ static void amb_cc_set(int n, int v)
         amb.touched = 0;
         amb.touch_until = plat_ms() + 3000u;
         amb.act_t = plat_ms();
-        return;
-    }
-    if (n == 3) {                                  /* Space: the reverb, the instrument's own */
-        const fm_param_t *pi = fm_param_info(P_REVERB);
-        int t = pi->lo + (v * (pi->hi - pi->lo) + 63) / 127;
-        if (t != proj.par[P_REVERB])
-            amb_turn(3, -1, t - proj.par[P_REVERB]);
         return;
     }
     if (amb.sc->kt && amb.sc->kt[n][1] > amb.sc->kt[n][0]) {

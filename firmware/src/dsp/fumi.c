@@ -100,7 +100,7 @@ typedef struct {
     float f;
     uint8_t part, vel, pan, what;                 /* C_VOICE: part, velocity, pan; C_PART: what (PART_*) */
 } cmd_t;
-enum { PART_PATCH, PART_RELEASE, PART_LEVEL, PART_KEEP };
+enum { PART_PATCH, PART_RELEASE, PART_LEVEL, PART_KEEP, PART_CUTOFF };
 #define QN 128u
 static cmd_t q[QN];
 static volatile uint32_t q_w, q_r;
@@ -153,6 +153,7 @@ void fm_part_patch(int part, int slot)
 void fm_part_release(int part, int ms) { post_part(part, PART_RELEASE, ms); }
 void fm_part_level(int part, int pct) { post_part(part, PART_LEVEL, pct); }
 void fm_part_keep(int part, int on) { post_part(part, PART_KEEP, on); }
+void fm_part_cutoff(int part, int pct) { post_part(part, PART_CUTOFF, pct); }
 void (*fm_voice_tap)(int id, int part, float cents, int vel, int dur_ms);
 void (*fm_voice_off_tap)(int id);
 void fm_voice(int id, int part, float cents, int vel, int pan, int dur_ms)
@@ -258,6 +259,8 @@ typedef struct {
     float yo_mult;                                /* the release multiplier per sample (part 0: yo_mult) */
     float level;
     uint8_t keep;                                 /* its held notes are never stolen (a drone) */
+    float lp;                                     /* its low pass (two poles), the coefficient: 1 open (a scene's
+                                                   * Cutoff on the drone) */
 } part_t;
 static part_t parts[FM_NPART];
 #define patch (parts[0].pat)                     /* the instrument's patch (P_VOICE) */
@@ -272,6 +275,7 @@ typedef struct {
     uint8_t sliding;                              /* the glide runs at the slide time until it arrives */
     float yo_g, yo_m;                             /* 余韻: the release gain and its multiplier per sample */
     float g, dc, lvl;                             /* last block's gain (ramps), DC blocker, level for the lights */
+    float lp1, lp2;                               /* its part's low pass, its own state */
     uint8_t down, live, vel;
     uint8_t part;                                 /* whose patch (part_t) */
     float pl, pr;                                 /* pan gains (1, 1 = center, as the instrument always is) */
@@ -437,6 +441,7 @@ static void pluck_part(int i, int id, float cents, float next_up, int fresh, int
     v->yo_m = 1.0f;
     v->down = 1;
     v->live = 1;
+    v->lp1 = v->lp2 = 0.0f;
     v->vel = (uint8_t)vel;
     v->part = (uint8_t)part;
     v->pl = v->pr = 1.0f;
@@ -681,6 +686,11 @@ static void part_cmd(int part, int what, int v)
     }
     case PART_LEVEL: pt->level = (float)(v < 0 ? 0 : v > 100 ? 100 : v) * 0.01f; break;
     case PART_KEEP: pt->keep = (uint8_t)(v != 0); break;
+    case PART_CUTOFF: {                           /* 0..99: 40 Hz .. 5 kHz (exponential); 100 open */
+        float f = 40.0f * fm_expf(0.0482831f * (float)(v < 0 ? 0 : v > 100 ? 100 : v));
+        pt->lp = v >= 100 ? 1.0f : 1.0f - fm_expf(-6.2831853f * f / FM_SR);
+        break;
+    }
     default: break;
     }
 }
@@ -784,6 +794,7 @@ void fm_init(void)
     fm_nvoices = 0;
     for (i = 0; i < FM_NPART; i++) {
         parts[i].level = 1.0f;
+        parts[i].lp = 1.0f;
         parts[i].keep = 0;
         part_cmd(i, PART_PATCH, 0);
         part_cmd(i, PART_RELEASE, 2000);
@@ -1008,6 +1019,11 @@ static void render_voices(void)
             float x = (float)bus[k] * (1.0f / 16777216.0f), y = x - v->dc;
             v->dc += y * (1.0f / 1024.0f);         /* ~7 Hz: FM leaves sidebands at 0 Hz */
             g += dg;
+            if (pt->lp < 1.0f) {                   /* (its part's low pass: the drone's Cutoff) */
+                v->lp1 += pt->lp * (y - v->lp1);
+                v->lp2 += pt->lp * (v->lp1 - v->lp2);
+                y = v->lp2;
+            }
             y *= g;
             mix[0][k] += y * pl;
             mix[1][k] += y * pr;

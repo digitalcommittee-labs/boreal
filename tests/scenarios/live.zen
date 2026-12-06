@@ -56,10 +56,13 @@ expect knob12 100
 midi B0 23 00
 wait 100
 expect knob15 0
-# CC 23: Space (the reverb)
+# CC 23: the drone's Cutoff
 midi B0 17 00
 wait 100
-expect par26 0
+expect knob3 0
+midi B0 17 7F
+wait 100
+expect knob3 100
 # notes: channel 1 the scene's instrument, channel 2 its pads, held until let go
 midi 90 3C 64
 midi 91 30 50
