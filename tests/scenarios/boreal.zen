@@ -9,7 +9,7 @@ expect knob12 55
 expect textfit 0
 expect flakes >5
 # eight pages: the scene's, Volume, Nature, Music, Key, Sound, Wild, Pad (as made: Aurora pad, Bass 35 Sub, Lake Ice)
-expect npage 8
+expect npage 9
 expect knob20 0
 expect knob21 35
 expect knob24 2
@@ -59,7 +59,7 @@ wav boreal_abyss_growl.wav
 wait 40000
 wavstop
 shot boreal_soundpage.png
-# the Wild page: Fire, louder; the loon, often (the bar has gone: FX from the first page again, seven)
+# the Wild page: Fire, louder (the bar has gone: FX from the first page again, seven)
 tap FX
 tap FX
 tap FX
@@ -72,10 +72,16 @@ spin K1 -1
 expect knob24 1
 spin K2 20
 expect knob25 60
-spin K3 1
-expect knob26 2
-spin K4 70
-expect knob27 100
+# the Fauna page (two more): the loon, its own volume, often
+tap FX
+tap FX
+expect page 8
+spin K1 1
+expect knob32 2
+spin K2 20
+expect knob33 65
+spin K3 70
+expect knob34 100
 wav boreal_fire.wav
 wait 60000
 wavstop

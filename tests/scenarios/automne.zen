@@ -6,7 +6,7 @@ wait 2500
 expect scene 1
 expect knob2 0
 expect part1 121
-expect npage 8
+expect npage 9
 expect textfit 0
 wav automne_natural.wav
 wait 60000
@@ -41,15 +41,15 @@ expect aukeys 3
 turn ALGO -3
 wait 40000
 shot automne_mist.png
-# the animals: each called in turn (Wild page: CC 42 Animals, 43 Calls, every 25 s or so)
-midi B0 2B 7F
-midi B0 2A 30
+# the animals: each called in turn (Fauna page: CC 48 Animals, 50 Calls, every 25 s or so)
+midi B0 32 7F
+midi B0 30 30
 wait 60000
-midi B0 2A 40
+midi B0 30 40
 wav automne_wolf.wav
 wait 40000
 wavstop
-midi B0 2A 66
+midi B0 30 66
 wav automne_frog.wav
 wait 40000
 wavstop

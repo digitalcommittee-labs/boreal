@@ -3,7 +3,7 @@
 # drone), a new one fading in as the chord moves
 wait 2300
 expect scene 0
-expect npage 8
+expect npage 9
 expect knob28 0
 expect knob31 0
 expect droneon 1
@@ -36,6 +36,7 @@ expect knob28 1
 expect padon 4
 expect droneon 0
 expect voice88 >-1
+wait 5000
 tap FX
 tap FX
 tap FX

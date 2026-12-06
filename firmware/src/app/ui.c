@@ -1003,8 +1003,8 @@ static void amb_enter(void)
         {
             int j;
             for (j = 0; j < SC_NEXT; j++)          /* (its extra pages: as the player left them) */
-                if (proj.ext[i][j])
-                    amb.kv[SC_EXT0 + j] = (int16_t)(proj.ext[i][j] - 1);
+                if (proj.ext[i & 1][j])
+                    amb.kv[SC_EXT0 + j] = (int16_t)(proj.ext[i & 1][j] - 1);
         }
         proj.sound[i] = amb.sc->sound;
         amb_kv_store();
@@ -1227,7 +1227,7 @@ static void amb_fade_tick(uint32_t dt)
 static int amb_npage(void)
 {
     int n = 5, p, j;
-    for (p = 0; p < 3 && amb.sc && amb.sc->kt; p++)
+    for (p = 0; p < 4 && amb.sc && amb.sc->kt; p++)
         for (j = 0; j < 4; j++)
             if (amb.sc->kt[SC_EXT0 + p * 4 + j][1] > amb.sc->kt[SC_EXT0 + p * 4 + j][0]) {
                 n = 6 + p;
@@ -1266,7 +1266,7 @@ static void amb_turn(int n, int enc, int32_t e)
         sc_knob_mul = enc >= 0 ? accel(enc, e, 100) / e : 1;
         amb.sc->knob(n, e);
         sc_knob_mul = 1;
-        proj.ext[amb_slot()][n - SC_EXT0] = (uint8_t)(amb.kv[n] < 0 ? 1 : amb.kv[n] > 254 ? 255 : amb.kv[n] + 1);
+        proj.ext[amb_slot() & 1][n - SC_EXT0] = (uint8_t)(amb.kv[n] < 0 ? 1 : amb.kv[n] > 254 ? 255 : amb.kv[n] + 1);
     }
     else if (n == 0)
         amb_mood_turn(e);                          /* (the Mood: one a detent, round) */
@@ -1911,8 +1911,8 @@ static void amb_overlay(int32_t sy, int32_t sh)
         cv_round(4, 178, 232, 58, 6, K_PANEL);
         int np = amb_npage(), tw = 235 / np;
         for (i = 0; i < np; i++) {                   /* the pages' tabs over the bar, the one shown lit */
-            static const char *const PAGE[SC_NPAGE] = {0, "Volume", "Nature", "Music", "Key", "Sound", "Wild", "Pad"};
-            static const char *const SHORT[SC_NPAGE] = {0, "Vol", "Nat", "Mus", "Key", "Snd", "Wild", "Pad"};
+            static const char *const PAGE[SC_NPAGE] = {0, "Volume", "Nature", "Music", "Key", "Sound", "Wild", "Pad", "Fauna"};
+            static const char *const SHORT[SC_NPAGE] = {0, "Vol", "Nat", "Mus", "Key", "Snd", "Wld", "Pad", "Fau"};
             char sn[5];
             const char *pn = i ? (tw < 40 ? SHORT[i] : PAGE[i]) : amb.sc->name;
             if (!i && tw < 40) {                     /* (many pages: the scene's name, its first three letters) */

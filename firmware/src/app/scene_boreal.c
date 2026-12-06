@@ -46,8 +46,8 @@ enum { BO_SKY = 0, BO_GRN = 64, BO_VIO = 80, BO_STW = 88, BO_SHOOT = 94, BO_MTN 
 
 enum { BK_MOOD, BK_ACT, BK_TONE, BK_SPACE, BK_NOTES, BK_DRONE, BK_AIR, BK_AURORA, BK_AIRIS, BK_SNOW, BK_ECHO,
        BK_DEPTH, BK_LIGHTS, BK_GUSTS, BK_MELODY, BK_ARC,
-       BK_PAD = SC_EXT0, BK_BASS, BK_BASST, BK_DRONET, BK_NATURE, BK_NATVOL, BK_ANIMAL, BK_CALLS,
-       BK_PADMODE, BK_VOICING, BK_PADOCT, BK_RESTS };
+       BK_PAD = SC_EXT0, BK_BASS, BK_BASST, BK_DRONET, BK_NATURE, BK_NATVOL, BK_WILD3, BK_WILD4,
+       BK_PADMODE, BK_VOICING, BK_PADOCT, BK_RESTS, BK_ANIMAL, BK_ANIVOL, BK_CALLS };
 static const int16_t BO_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default; SPACE is the reverb (P_REVERB) */
     {0, 4, 1, 0}, {0, 100, 1, 30}, {0, BO_NTONE - 1, 1, 0}, {0, 0, 0, 0},     /* Mood, Activity, Instrument, Space */
     {0, 100, 1, 50}, {0, 100, 1, 40}, {0, 100, 1, 25}, {0, 100, 1, 45},       /* Notes, Drone, Air, Aurora */
@@ -56,9 +56,10 @@ static const int16_t BO_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default; SPACE 
     {0, 100, 1, 55}, {0, 100, 1, 30}, {0, 1, 1, 0}, {0, 100, 1, 50},          /* Lights, Gusts, Phrases, Tide */
     {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (the Key page: the glue's) */
     {0, 6, 1, 0}, {0, 100, 1, 35}, {0, 2, 1, 0}, {0, 2, 1, 0},                /* Sound: Pad, Bass, Bass Type, Drone */
-    {0, 5, 1, 2}, {0, 100, 1, 40}, {0, SC_NAN - 1, 1, SC_AN_OWL}, {0, 100, 1, 30},   /* Wild: Nature (Lake Ice),
-                                                                               * Nature Vol, Animals (Owl), Calls */    {0, 1, 1, 0}, {0, 1, 1, 0}, {0, 2, 1, 1}, {0, 1, 1, 0},                   /* Pad: Mode (Swells), Voicing (Close),
+    {0, 5, 1, 2}, {0, 100, 1, 40}, {0, 0, 0, 0}, {0, 0, 0, 0},                /* Wild: Nature (Lake Ice), Nature Vol */    {0, 1, 1, 0}, {0, 1, 1, 0}, {0, 2, 1, 1}, {0, 1, 1, 0},                   /* Pad: Mode (Swells), Voicing (Close),
                                                                                * Octave (Mid), Rests (On) */
+    {0, SC_NAN - 1, 1, SC_AN_OWL}, {0, 100, 1, 45}, {0, 100, 1, 30}, {0, 0, 0, 0},   /* Fauna: Animals, Animal Vol,
+                                                                               * Calls */
 };
 #define BO_NPAD 7
 static const uint8_t BO_PAD_SLOT[BO_NPAD] = {ZN_AURORA, ZN_ABYSS, ZN_GLASS_PAD, ZN_CHOIR, ZN_STRINGS, ZN_BREATH, ZN_SOFT_SWELL};
@@ -917,7 +918,7 @@ static void bo_step(uint32_t dt_ms)
     bo_bass_step();
     if (bo.kv[BK_ANIMAL] && bo.kv[BK_CALLS] && (bo.owl_next -= dt) <= 0.0f) {   /* an animal, far off, now and then */
         bo.owl_next = sc_animal_wait(bo.kv[BK_CALLS]);
-        if (sc_animal_call(bo.kv[BK_ANIMAL], bo.kv[BK_NATVOL]) >= 0)
+        if (sc_animal_call(bo.kv[BK_ANIMAL], bo.kv[BK_ANIVOL]) >= 0)
             bo.owls++;
     }
     for (i = 0; i < BO_NQ; i++)
@@ -1004,7 +1005,7 @@ SC_SMALL static void bo_knob(int i, int32_t e)
     }
     if (i < 0 || i >= SC_NKNOB || BO_KNOB[i][1] <= BO_KNOB[i][0])
         return;
-    if (i >= BK_PADMODE) {                        /* the Pad page: lists, round */
+    if (i >= BK_PADMODE && i <= BK_RESTS) {       /* the Pad page: lists, round */
         sc_knob_wrap(&bo.kv[i], e, BO_KNOB[i][0], BO_KNOB[i][1]);
         cd_pad_set(bo.kv[BK_PADMODE], bo.kv[BK_VOICING], bo.kv[BK_PADOCT]);
         cd.no_rests = bo.kv[BK_RESTS] == 1;
@@ -1052,8 +1053,8 @@ SC_SMALL static void bo_knob_text(int i, char *name, char *val)
     static const char *const N[SC_NKNOB] = {"Mood", "Activity", "Instrument", "Space", "Notes", "Drone", "Air", "Aurora",
                                             "Air Type", "Snowfall", "Echo", "Warmth", "Lights", "Gusts", "Phrases",
                                             "Tide", 0, 0, 0, 0, "Pad", "Bass", "Bass Type", "Drone Type", "Nature",
-                                            "Nature Vol", "Animals", "Calls", "Pad Mode", "Voicing", "Pad Octave",
-                                            "Rests"};
+                                            "Nature Vol", 0, 0, "Pad Mode", "Voicing", "Pad Octave", "Rests", "Animals",
+                                            "Animal Vol", "Calls", 0};
     static const char *const AIR[4] = {"Soft", "Breeze", "Breeze", "Insects"};
     if (i < 0 || i >= SC_NKNOB || !N[i] || (i != BK_SPACE && BO_KNOB[i][1] <= BO_KNOB[i][0])) {
         name[0] = val[0] = 0;

@@ -39,8 +39,8 @@ enum { AU_SKY = 0, AU_HILL = 48, AU_REFL = 96, AU_WATER = 120, AU_GND = 128, AU_
 
 enum { AK_MOOD, AK_ACT, AK_TONE, AK_SPACE, AK_NOTES, AK_DRONE, AK_AIR, AK_PADL, AK_AIRIS, AK_LEAVES, AK_ECHO,
        AK_DEPTH, AK_WIND, AK_MIST, AK_MELODY, AK_ARC,
-       AK_PAD = SC_EXT0, AK_BASS, AK_BASST, AK_DRONET, AK_NATURE, AK_NATVOL, AK_ANIMAL, AK_CALLS,
-       AK_PADMODE, AK_VOICING, AK_PADOCT, AK_RESTS };
+       AK_PAD = SC_EXT0, AK_BASS, AK_BASST, AK_DRONET, AK_NATURE, AK_NATVOL, AK_WILD3, AK_WILD4,
+       AK_PADMODE, AK_VOICING, AK_PADOCT, AK_RESTS, AK_ANIMAL, AK_ANIVOL, AK_CALLS };
 static const int16_t AU_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default; SPACE is the reverb (P_REVERB) */
     {0, 4, 1, 0}, {0, 100, 1, 30}, {0, AU_NTONE - 1, 1, 0}, {0, 0, 0, 0},     /* Mood, Activity, Instrument, Space */
     {0, 100, 1, 55}, {0, 100, 1, 35}, {0, 100, 1, 30}, {0, 100, 1, 40},       /* Notes, Drone, Air, Pad */
@@ -48,9 +48,10 @@ static const int16_t AU_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default; SPACE 
     {0, 100, 1, 35}, {0, 100, 1, 40}, {0, 1, 1, 0}, {0, 100, 1, 50},          /* Wind, Mist, Phrases, Tide */
     {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (the Key page: the glue's) */
     {0, 6, 1, 0}, {0, 100, 1, 25}, {0, 2, 1, 0}, {0, 2, 1, 1},     /* Sound: Pad, Bass, Bass Type, Drone */
-    {0, 5, 1, 1}, {0, 100, 1, 35}, {0, SC_NAN - 1, 1, SC_AN_LOON}, {0, 100, 1, 30},   /* Wild: Nature (Brook), Nature
-                                                                               * Vol, Animals (Loon), Calls */    {0, 1, 1, 0}, {0, 1, 1, 0}, {0, 2, 1, 1}, {0, 1, 1, 0},                   /* Pad: Mode (Swells), Voicing (Close),
+    {0, 5, 1, 1}, {0, 100, 1, 35}, {0, 0, 0, 0}, {0, 0, 0, 0},                /* Wild: Nature (Brook), Nature Vol */    {0, 1, 1, 0}, {0, 1, 1, 0}, {0, 2, 1, 1}, {0, 1, 1, 0},                   /* Pad: Mode (Swells), Voicing (Close),
                                                                                * Octave (Mid), Rests (On) */
+    {0, SC_NAN - 1, 1, SC_AN_LOON}, {0, 100, 1, 45}, {0, 100, 1, 30}, {0, 0, 0, 0},   /* Fauna: Animals, Animal Vol,
+                                                                               * Calls */
 };
 #define AU_NMOOD 5
 static const char *const AU_MOOD_NAME[AU_NMOOD] = {"Natural", "Mist", "Golden", "Windy", "Dusk"};
@@ -747,7 +748,7 @@ static void au_step(uint32_t dt_ms)
     au_bass_step();
     if (au.kv[AK_ANIMAL] && au.kv[AK_CALLS] && (au.call_next -= dt) <= 0.0f) {
         au.call_next = sc_animal_wait(au.kv[AK_CALLS]);
-        if (sc_animal_call(au.kv[AK_ANIMAL], au.kv[AK_NATVOL]) >= 0)
+        if (sc_animal_call(au.kv[AK_ANIMAL], au.kv[AK_ANIVOL]) >= 0)
             au.calls++;
     }
     if (au.depth_sent != au.kv[AK_DEPTH])
@@ -814,7 +815,7 @@ SC_SMALL static void au_knob(int i, int32_t e)
         fm_bed_style(FM_BED_WIND, au.kv[i]);
         return;
     }
-    if (i >= AK_PADMODE) {                        /* the Pad page: lists, round */
+    if (i >= AK_PADMODE && i <= AK_RESTS) {       /* the Pad page: lists, round */
         sc_knob_wrap(&au.kv[i], e, AU_KNOB[i][0], AU_KNOB[i][1]);
         cd_pad_set(au.kv[AK_PADMODE], au.kv[AK_VOICING], au.kv[AK_PADOCT]);
         cd.no_rests = au.kv[AK_RESTS] == 1;
@@ -857,8 +858,8 @@ SC_SMALL static void au_knob_text(int i, char *name, char *val)
     static const char *const N[SC_NKNOB] = {"Mood", "Activity", "Instrument", "Space", "Notes", "Drone", "Air", "Pad",
                                             "Air Type", "Leaves", "Echo", "Warmth", "Wind", "Mist", "Phrases",
                                             "Tide", 0, 0, 0, 0, "Pad", "Bass", "Bass Type", "Drone Type", "Nature",
-                                            "Nature Vol", "Animals", "Calls", "Pad Mode", "Voicing", "Pad Octave",
-                                            "Rests"};
+                                            "Nature Vol", 0, 0, "Pad Mode", "Voicing", "Pad Octave", "Rests", "Animals",
+                                            "Animal Vol", "Calls", 0};
     static const char *const AIR[4] = {"Soft", "Leaves", "Leaves", "Insects"};
     if (i < 0 || i >= SC_NKNOB || !N[i] || (i != AK_SPACE && AU_KNOB[i][1] <= AU_KNOB[i][0])) {
         name[0] = val[0] = 0;

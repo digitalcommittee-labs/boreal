@@ -11,13 +11,14 @@
 static const char *const SC_WATER_NAME[FM_NWATER] = {"Bubbles", "Brook", "White", "Pink", "Deep", "Rain", "Trickle",
                                                      "Soft bubble", "Fire", "Lake Ice"};
 
-#define SC_NKNOB 32                         /* (a scene's first 16: four pages, kept by mood; 16..19 the Key page;
-                                             * 20..31 a scene's own extra pages, Sound, Wild, Pad, kept by scene: ui.c) */
-#define SC_NPAGE 8                          /* (the scene's, Volume, Nature, Music; Key, every scene's; then Sound, Wild
-                                             * and Pad, if the scene has them: their knobs in its table) */
+#define SC_NKNOB 36                         /* (a scene's first 16: four pages, kept by mood; 16..19 the Key page;
+                                             * 20..35 a scene's own extra pages, Sound, Wild, Pad, Fauna, kept by scene:
+                                             * ui.c) */
+#define SC_NPAGE 9                          /* (the scene's, Volume, Nature, Music; Key, every scene's; then Sound, Wild,
+                                             * Pad and Fauna, if the scene has them: their knobs in its table) */
 #define SC_KEY0 16
 #define SC_EXT0 20
-#define SC_NEXT 12
+#define SC_NEXT 16
 #define SC_NUSED 16
 #define SC_MOOD_NATURAL 0                   /* the Mood knob: 0 Natural (the scene's own day or night, the
                                              * default), then a scene's own, each holding its time. Every mood keeps the player's tweaks (ui.c amb_mood_*) */
@@ -348,20 +349,23 @@ static float sc_moon_draw(surf_t *s, float k, const sc_moon_t *m, float cx, floa
  * often, 0 never). The owl a recording (CC0); the loon, the wolf and the bullfrog synthesized (dsp/calls.c) */
 enum { SC_AN_OFF, SC_AN_OWL, SC_AN_LOON, SC_AN_WOLF, SC_AN_FROG, SC_AN_ALL, SC_NAN };
 static const char *const SC_AN_NAME[SC_NAN] = {"Off", "Owl", "Loon", "Wolf", "Bullfrog", "All"};
-static int sc_animal_call(int which, int vol)    /* one call (which: SC_AN_*; vol 0..100): the kind heard, or -1 */
+static int sc_animal_call(int which, int vol)    /* one call (which: SC_AN_*; vol 0..100, its own: 0 silent):
+                                                 * the kind heard, or -1 */
 {
     int pan = sc_frand() < 0.5f ? 18 + (int)(sc_rnd() % 20u) : 90 + (int)(sc_rnd() % 20u), k = which,
-        vel = (40 + (int)(sc_rnd() % 12u)) * (25 + vol) / 90;
+        v = 40 + (int)(sc_rnd() % 12u);
+    if (vol <= 0)
+        return -1;
     if (which == SC_AN_ALL)
         k = SC_AN_OWL + (int)(sc_rnd() % 4u);
     if (k == SC_AN_OWL)
-        fm_shot(3, FM_SHOT_OWL, (int)(sc_rnd() % (uint32_t)fm_shot_count(FM_SHOT_OWL)), vel, pan, 92 + (int)(sc_rnd() % 9u));
+        fm_shot(3, FM_SHOT_OWL, (int)(sc_rnd() % (uint32_t)fm_shot_count(FM_SHOT_OWL)), v * vol / 60, pan, 92 + (int)(sc_rnd() % 9u));
     else if (k == SC_AN_LOON)
-        fm_call(FM_CALL_LOON, vel + 20, pan);
+        fm_call(FM_CALL_LOON, (v + 20) * vol / 50, pan);
     else if (k == SC_AN_WOLF)
-        fm_call(FM_CALL_WOLF, vel + 15, pan);
+        fm_call(FM_CALL_WOLF, (v + 15) * vol / 50, pan);
     else if (k == SC_AN_FROG)
-        fm_call(FM_CALL_FROG, vel + 30, pan);
+        fm_call(FM_CALL_FROG, (v + 30) * vol / 50, pan);
     else
         return -1;
     return k;
