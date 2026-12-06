@@ -1239,6 +1239,10 @@ static const uint8_t AMB_AT[SC_NUSED] = {0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 8, 9, 1
 static int amb_knob_at(int p)
 {
     int n = p < SC_NUSED ? AMB_AT[p] : p;          /* (the Key page: knobs 16..19, the project's own) */
+    static const uint8_t EXT_AT[4] = {0, 1, 3, 2};   /* (the extra pages shown Sound, Wild, Fauna, Pad: the
+                                                     * animals beside the rest of nature) */
+    if (p >= SC_EXT0 && p < SC_EXT0 + SC_NEXT)
+        n = SC_EXT0 + EXT_AT[(p - SC_EXT0) / 4] * 4 + (p - SC_EXT0) % 4;
     return amb.sc->own_swap && (n == 12 || n == 13) ? n ^ 1 : n;
 }
 static int amb_knob_pos(int n)
@@ -1911,8 +1915,8 @@ static void amb_overlay(int32_t sy, int32_t sh)
         cv_round(4, 178, 232, 58, 6, K_PANEL);
         int np = amb_npage(), tw = 235 / np;
         for (i = 0; i < np; i++) {                   /* the pages' tabs over the bar, the one shown lit */
-            static const char *const PAGE[SC_NPAGE] = {0, "Volume", "Nature", "Music", "Key", "Sound", "Wild", "Pad", "Fauna"};
-            static const char *const SHORT[SC_NPAGE] = {0, "Vol", "Nat", "Mus", "Key", "Snd", "Wld", "Pad", "Fau"};
+            static const char *const PAGE[SC_NPAGE] = {0, "Volume", "Nature", "Music", "Key", "Sound", "Wild", "Fauna", "Pad"};
+            static const char *const SHORT[SC_NPAGE] = {0, "Vol", "Nat", "Mus", "Key", "Snd", "Wld", "Fau", "Pad"};
             char sn[5];
             const char *pn = i ? (tw < 40 ? SHORT[i] : PAGE[i]) : amb.sc->name;
             if (!i && tw < 40) {                     /* (many pages: the scene's name, its first three letters) */
