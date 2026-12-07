@@ -11,23 +11,10 @@
  *   HOME FX EDIT   the pages: HOME, SOUND, BEND.  SAVE saves (and it autosaves when quiet)
  *   OCT- + OCT+ held 5 s: update mode (main_fm1.c; never reassigned) */
 
-enum { V_HOME, V_SOUND, V_BEND, V_TUNING, NVIEWS };
-static const char *const VIEW_NAME[NVIEWS] = {"Home", "Sound", "Bend", "Tuning"};
 #define K_NONE 255
-static const uint8_t VIEW_KNOB[NVIEWS][4] = {
-    {P_YOIN, P_TRILL_RATE, P_VIB_DEPTH, P_REVERB},
-    {P_LOWCUT, P_HIGHCUT, P_CHARACTER, P_REV_SIZE},
-    {P_BEND_UP, P_BEND_DOWN, P_BEND_TIME, P_SLIDE_TIME},
-    {P_TUNING, P_DEPTH, P_FINE, P_A4},
-};
-
+/* the keys' places in plat_keys(): the white keys, the black keys */
 static const uint8_t WHITE_K[FM_NWHITE] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
 static const uint8_t BLACK_K[FM_NBLACK] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
-/* ornament mode: what each black key does (ORN_N = nothing yet) */
-static const uint8_t BLACK_ORN[FM_NBLACK] = {ORN_VIB, ORN_TRILL, ORN_DAMP, ORN_STRONG, ORN_N,
-                                             ORN_VIB, ORN_TRILL, ORN_DAMP, ORN_STRONG, ORN_N, ORN_N};
-static const char *const DEG_NAME[5] = {"mi", "fa", "la", "ti", "do"};
-static const char *const NOTE_NAME[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
 
 /* the screen's colors: paper, ink, and one warm color for what sounds */
 #define K_BG RGB(250, 246, 236)
@@ -35,21 +22,14 @@ static const char *const NOTE_NAME[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", 
 #define K_LINE RGB(214, 204, 186)
 #define K_DIM RGB(150, 138, 120)
 #define K_TEXT RGB(64, 52, 44)
-#define K_WHITE RGB(255, 255, 255)
 #define K_KOTO RGB(196, 72, 48)
-#define K_KOTO_T RGB(240, 200, 184)
-#define K_TONIC RGB(120, 100, 80)
 
 static struct {
-    uint8_t view;
     uint32_t btn, keys, btn_used;
     uint32_t enc_t[NE];
-    uint32_t sel_t;                    /* SEL pressed at (its hold opens the tuning page) */
-    uint32_t home_t;                   /* HOME pressed at (its hold switches instrument <-> ambient) */
     uint32_t save_t;                   /* SAVE pressed at (held 3 s: everything back to the defaults) */
     uint8_t reset_shown, reset_done;
     uint8_t oct_role[2];               /* OCT- / OCT+ while held: 0 up, 1 bend, 2 octave */
-    uint8_t tuning_prev;               /* the 純正律 to come back to after a tap to 平均律 */
     uint8_t dirty;
     uint32_t act_t, saved_t;
     char msg[2][24];
@@ -144,57 +124,16 @@ static int32_t accel(int role, int32_t s, int range)
     return s * (int32_t)m;
 }
 
-/* a list (an instrument, a scale, a tuning, a bend target): turning past either end comes round to the other
- * ("rotate back to the start when they hit the last option"); a number stops at its ends */
-static int param_is_list(int p) { return p == P_VOICE || p == P_SCALE || p == P_TUNING || p == P_BEND_UP; }
-static void param_step(int p, int32_t e)
-{
-    const fm_param_t *pi = fm_param_info(p);
-    if (param_is_list(p)) {
-        int32_t n = pi->hi - pi->lo + 1, v = ((proj.par[p] - pi->lo + e) % n + n) % n;
-        knob_set(p, pi->lo + (int)v);
-    } else {
-        knob_set(p, proj.par[p] + (int)e);
-    }
-}
 
-static void turn(int role, int p, int32_t e)
-{
-    const fm_param_t *pi;
-    if (!e || p == K_NONE)
-        return;
-    pi = fm_param_info(p);
-    if (param_is_list(p))
-        param_step(p, e);                          /* (one step a detent: no acceleration on a list) */
-    else
-        knob_set(p, proj.par[p] + accel(role, e, pi->hi - pi->lo));
-}
 
-static void toggle(int p, const char *what)
-{
-    knob_set(p, !proj.par[p]);
-    say(what, proj.par[p] ? "ON" : "OFF");
-}
 
 /* ------------------------------------------------------------ buttons --- */
-static void set_view(int v)
-{
-    ui.view = (uint8_t)v;
-    ui.touched = -1;
-}
 
-static int any_key_held(void) { return (ui.keys & ((1u << NKEYS) - 1u)) != 0; }
 
-static void oct_press(int which)                   /* which: 0 OCT-, 1 OCT+ (bend.h BEND_DOWN / BEND_UP) */
+static void oct_press(int which)                   /* which: 0 OCT-, 1 OCT+ */
 {
     if (ui.oct_role[!which]) {                     /* the other is held: reserved (update mode, main_fm1.c) */
         ui.oct_role[which] = 2;
-        fm_bend(which, 1, 0);                      /* the engine lets its bend go */
-        return;
-    }
-    if (any_key_held()) {
-        ui.oct_role[which] = 1;
-        fm_bend(which, 1, 1);
         return;
     }
     ui.oct_role[which] = 2;
@@ -206,12 +145,7 @@ static void oct_press(int which)                   /* which: 0 OCT-, 1 OCT+ (ben
     }
 }
 
-static void oct_release(int which)
-{
-    if (ui.oct_role[which] == 1)
-        fm_bend(which, 0, any_key_held());
-    ui.oct_role[which] = 0;
-}
+static void oct_release(int which) { ui.oct_role[which] = 0; }
 
 /* The three selectors move one step at a time, at most one every SEL_STEP_MS: on the FM-1 a single click of
  * PRESETS sometimes arrived as two counts and skipped an instrument (1.0.2). A person clicks a detented
@@ -230,169 +164,14 @@ static int32_t sel_step(int role)
     return e > 0 ? 1 : -1;
 }
 
-static void sel_tap(void)                          /* 調律: 平均律 <-> 純正律 (whichever was on) */
-{
-    if (proj.par[P_TUNING] == TN_EQUAL) {
-        knob_set(P_TUNING, ui.tuning_prev ? ui.tuning_prev : TN_SUIKO);
-    } else {
-        ui.tuning_prev = (uint8_t)proj.par[P_TUNING];
-        knob_set(P_TUNING, TN_EQUAL);
-    }
-    say("TUNING", TN_NAME[proj.par[P_TUNING]]);
-}
 
-static void button(int b)                          /* on release, unless the press was used */
-{
-    switch (b) {
-    case B_HOME: set_view(V_HOME); break;
-    case B_FX: set_view(V_SOUND); break;
-    case B_EDIT: set_view(V_BEND); break;
-    case B_SEL: sel_tap(); break;
-#if ZN_HUD
-    case B_PLAY:
-        hud.peak = 0;
-        plat_cpu_max_reset();
-        say("CPU PEAK", "CLEARED");
-        break;
-#endif
-    case B_LFO: toggle(P_VIB_ON, "VIBRATO"); break;
-    case B_ARP: toggle(P_TRILL_ON, "TRILL"); break;
-    case B_GLO:
-        knob_set(P_MONO, !proj.par[P_MONO]);
-        say(proj.par[P_MONO] ? "MONO" : "POLY", proj.par[P_MONO] ? "(TANON)" : "(WAON)");
-        break;
-    case B_SEQ: {
-        int i;
-        knob_set(P_BLACK, !proj.par[P_BLACK]);
-        for (i = 0; i < ORN_N; i++)                /* nothing stays held across the switch */
-            fm_ornament(i, 0);
-        for (i = 0; i < FM_NBLACK; i++)
-            fm_key(FM_NWHITE + i, 0);
-        say("BLACK KEYS", proj.par[P_BLACK] ? "ORNAMENTS" : "UPPER ROW");
-        break;
-    }
-    case B_SAVE:
-        if (!project_save_quick())
-            project_reclaim();                     /* (asked for: the pause either way; then room for more) */
-        if (project_save() == 0) {
-            ui.dirty = 0;
-#if ZN_HUD
-            hud.saves++;
-#endif
-            say("SAVED", 0);
-        } else {
-            say("NOT SAVED", "FLASH ERROR");
-        }
-        break;
-    default: break;
-    }
-}
 
-/* MIDI in (USB and the TRS jack): notes play the voice, chromatic, with their velocity */
-static void midi_in(void)
-{
-    uint32_t pkt;
-    while (plat_midi_in(&pkt)) {
-        uint32_t st = (pkt >> 8) & 0xF0u, n = (pkt >> 16) & 0x7Fu, v = pkt >> 24;
-        if (st == 0x90u && v)
-            fm_note_vel(FM_NOTE_ID + (int)n, 1, 100.0f * ((float)n - 69.0f), (int)v);
-        else if (st == 0x80u || (st == 0x90u && !v))
-            fm_note(FM_NOTE_ID + (int)n, 0, 0.0f);
-        else if (st == 0xB0u && (n == 123u || n == 120u))
-            fm_panic();
-    }
-}
 
-static void black_key(int b, int on)
-{
-    if (proj.par[P_BLACK]) {
-        if (BLACK_ORN[b] < ORN_N)
-            fm_ornament(BLACK_ORN[b], on);
-    } else {
-        fm_key(FM_NWHITE + b, on);
-    }
-}
 
-#define HOME_HOLD_MS 600u
-static int home_held(void)                         /* HOME held long enough, once per press */
-{
-    if ((ui.btn >> B_HOME & 1u) && !(ui.btn_used >> B_HOME & 1u) && plat_ms() - ui.home_t > HOME_HOLD_MS) {
-        ui.btn_used |= 1u << B_HOME;
-        return 1;
-    }
-    return 0;
-}
-static void mode_set(int m);
 static int save_hold(void);
 
-static void input(void)
-{
-    uint32_t btn = plat_buttons(), keys = plat_keys(), ch, i;
-    int32_t e;
-    ch = keys ^ ui.keys;
-    ui.keys = keys;
-    for (i = 0; i < FM_NWHITE; i++)                /* keys first: a glissando is the fastest thing here */
-        if (ch >> WHITE_K[i] & 1u)
-            fm_key((int)i, (int)(keys >> WHITE_K[i] & 1u));
-    for (i = 0; i < FM_NBLACK; i++)
-        if (ch >> BLACK_K[i] & 1u)
-            black_key((int)i, (int)(keys >> BLACK_K[i] & 1u));
-    ch = btn ^ ui.btn;
-    ui.btn = btn;
-    for (i = 0; i < NB; i++) {
-        uint32_t m = 1u << i;
-        if (!(ch & m))
-            continue;
-        if (btn & m) {
-            ui.btn_used &= ~m;
-            if (i == B_OCTDN || i == B_OCTUP)
-                oct_press(i == B_OCTUP);
-            else if (i == B_SEL)
-                ui.sel_t = plat_ms();
-            else if (i == B_HOME)
-                ui.home_t = plat_ms();
-            else if (i == B_SAVE)
-                ui.save_t = plat_ms();
-        } else if (i == B_OCTDN || i == B_OCTUP) {
-            oct_release(i == B_OCTUP);
-        } else if (!(ui.btn_used & m)) {
-            button((int)i);
-        }
-    }
-    if ((btn >> B_SEL & 1u) && !(ui.btn_used >> B_SEL & 1u) && plat_ms() - ui.sel_t > 400u) {
-        ui.btn_used |= 1u << B_SEL;                /* SEL held: the tuning page, no toggle on release */
-        set_view(V_TUNING);
-    }
-    if (home_held()) {
-        mode_set(1);
-        return;
-    }
-    if (save_hold())
-        return;
-    if (btn || keys || ch)
-        ui.act_t = plat_ms();
-    midi_in();
-    if ((e = sel_step(EN_SELECT)) != 0)            /* a detent is a step: no acceleration on these three */
-        knob_set(P_HON, proj.par[P_HON] + e);
-    if ((e = sel_step(EN_PRESET)) != 0)          /* PRESETS picks the instrument, as players expect */
-        param_step(P_VOICE, e);
-    if ((e = sel_step(EN_ALGO)) != 0)
-        param_step(P_SCALE, e);
-    for (i = 0; i < 4; i++)
-        if ((e = plat_enc(EN_K1 + (int)i)) != 0) {
-            turn(EN_K1 + (int)i, VIEW_KNOB[ui.view][i], e);
-            ui.touched = (int8_t)i;
-            ui.touch_until = plat_ms() + 1200u;
-            ui.act_t = plat_ms();
-        }
-}
 
 /* ------------------------------------------------------------- screen --- */
-#define HDR_H 28
-#define MAIN_Y 28
-#define MAIN_H 144
-#define KNB_Y 172
-#define KNB_H 68
 
 static uint32_t hash(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
 
@@ -412,42 +191,12 @@ static void cv_round(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint
     }
 }
 
-/* the big kanji (zen_kanji.h FONT_JPL): 4 shades, 2 bits a pixel (half the flash of gfx.c's 16, the same to the
- * eye at 48 px), blended over the canvas as cv_text does */
-static void cv_text4(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
-{
-    uint32_t r = c >> 11, g = (c >> 5) & 63u, b = c & 31u;
-    for (; *s; s++) {
-        uint32_t gi = glyph(f, (uint8_t)*s), w = f->bw[gi], bpr = (w + 3u) / 4u, gx, gy;
-        const uint8_t *gd = f->data + f->off[gi];
-        for (gy = 0; gy < f->h; gy++)
-            for (gx = 0; gx < w; gx++) {
-                uint32_t a = gd[gy * bpr + gx / 4u] >> (6u - 2u * (gx & 3u)) & 3u, bg;
-                int32_t px = x - f->pad + (int32_t)gx, py = y + (int32_t)gy + cv_oy;
-                uint16_t *d;
-                if (!a || (uint32_t)px >= cv_w || py < cv_y0 || py >= cv_y1)
-                    continue;
-                d = &cv_px[(uint32_t)py * cv_w + (uint32_t)px];
-                bg = swap16(*d);
-                *d = swap16((uint16_t)(((r * a + (bg >> 11) * (3u - a)) / 3u) << 11 |
-                                       ((g * a + ((bg >> 5) & 63u) * (3u - a)) / 3u) << 5 |
-                                       (b * a + (bg & 31u) * (3u - a)) / 3u));
-            }
-        x += f->adv[gi];
-    }
-}
 
 static void text_c(int32_t cx, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
 {
     cv_text(cx - text_w(f, s) / 2, y, f, s, c);
 }
 
-static uint16_t mix(uint16_t a, uint16_t b, int t)   /* t 0..16: a -> b */
-{
-    int r = ((a >> 11) * (16 - t) + (b >> 11) * t) / 16, g = (((a >> 5) & 63) * (16 - t) + ((b >> 5) & 63) * t) / 16,
-        bl = ((a & 31) * (16 - t) + (b & 31) * t) / 16;
-    return (uint16_t)(r << 11 | g << 5 | bl);
-}
 
 #if ZN_HUD
 /* the load readout (dev builds), across the header:
@@ -508,238 +257,21 @@ static void hud_draw(void)
 }
 #endif
 
-static void draw_header(void)
-{
-    int msg = plat_ms() < ui.msg_until;
-    uint32_t h = hash(hash(2166136261u, ui.view), (uint32_t)proj.par[P_VIB_ON] | (uint32_t)proj.par[P_TRILL_ON] << 1 |
-                                                   (uint32_t)proj.par[P_MONO] << 2 | (uint32_t)proj.par[P_BLACK] << 3 |
-                                                   (uint32_t)ui.dirty << 4 | (uint32_t)msg << 5);
-    if (msg)
-        h = hash(hash(h, (uint32_t)ui.msg[0][0] << 8 | ui.msg[0][1]), ui.msg_until);
-#if ZN_HUD
-    h = hash(h, hud_sig());
-#endif
-    if (h == ui.sig[0])
-        return;
-    ui.sig[0] = h;
-    cv_begin(240, HDR_H, K_BG);
-    if (msg) {
-        int32_t x = cv_text(10, 6, &FONT_B, ui.msg[0], K_TEXT);
-        cv_text(x + 8, 6, &FONT_B, ui.msg[1], K_KOTO);
-    } else {
-        static const char *const TAG[4] = {"VIB", "TRILL", "MONO", "ORN"};
-        int on[4] = {proj.par[P_VIB_ON], proj.par[P_TRILL_ON], proj.par[P_MONO], proj.par[P_BLACK]}, i;
-        int32_t x = 10;
-#if ZN_HUD
-        hud_draw();                            /* in place of the title and the tags (the button lights show those) */
-        on[0] = on[1] = on[2] = on[3] = 0;
-#else
-        cv_text(x, 6, &FONT_B, ui.view == V_HOME ? "BOREAL" : VIEW_NAME[ui.view], K_TEXT);
-#endif
-        x = 232;
-        for (i = 3; i >= 0; i--) {
-            int32_t w = text_w(&FONT_XS, TAG[i]) + 10;
-            if (!on[i])
-                continue;
-            x -= w + 4;
-            cv_round(x, 6, w, 16, 6, K_KOTO_T);
-            cv_text(x + 5, 7, &FONT_XS, TAG[i], K_KOTO);
-        }
-        if (ui.dirty)
-            cv_round(x - 10, 12, 5, 5, 2, K_DIM);
-    }
-    cv_blit(0, 0);
-}
 
-static void draw_keys(int32_t y0, int32_t h)
-{
-    int k;
-    for (k = 0; k < FM_NWHITE; k++) {
-        float lv = fm_key_level[k];
-        int t = (int)(lv * 16.0f + 0.5f), x = 6 + k * 14, tonic = (k % 5) == 0;
-        uint16_t c = mix(tonic ? K_LINE : K_PANEL, K_KOTO, t > 16 ? 16 : t);
-        cv_round(x, y0, 12, h, 4, c);
-        if (tonic)
-            cv_round(x + 4, y0 + h - 7, 4, 4, 2, t > 2 ? K_WHITE : K_TONIC);
-    }
-}
 
-/* L holds only the letters it is drawn with (tools/gen_font.py): a name sent from outside may need another */
-static int l_has(const char *s)
-{
-    for (; *s; s++)
-        if ((uint8_t)*s < FONT_L.first || (uint8_t)*s > FONT_L.last || !FONT_L.bw[(uint8_t)*s - FONT_L.first])
-            return 0;
-    return 1;
-}
 
-static void draw_main(void)
-{
-    char t[16];
-    uint32_t h = hash(2166136261u, ui.view), s;
-    int i;
-    for (s = 0; s < FM_NWHITE; s++)
-        h = hash(h, (uint32_t)(fm_key_level[s] * 24.0f));
-    h = hash(hash(h, (uint32_t)proj.par[P_HON] | (uint32_t)proj.par[P_VOICE] << 8 | (uint32_t)proj.par[P_TUNING] << 16 |
-                          (uint32_t)proj.par[P_SCALE] << 20 | (uint32_t)(proj.par[P_OCTAVE] + 1) << 24),
-             (uint32_t)(fm_bend_cents * 4.0f + 1000.0f) | (uint32_t)fm_patch_custom << 16);
-    for (s = 0; s < 10u && fm_patch_label[s]; s++)   /* the whole name: the render adopts a patch a frame after the
-                                                      * slot changes, and Sho and Shakuhachi start alike */
-        h = hash(h, (uint32_t)fm_patch_label[s] | s << 8);
-    if (h == ui.sig[1])
-        return;
-    ui.sig[1] = h;
-    cv_begin(240, MAIN_H, K_BG);
-    {   /* 本数, big, with the note 三 sounds; the voice; the tuning and the scale */
-        int san = 53 + proj.par[P_HON] + 12 * proj.par[P_OCTAVE];
-        int32_t x = 12;
-        x = cv_text(x, 2, &FONT_L, TN_HON_ASCII[proj.par[P_HON]], K_TEXT);
-        cv_text(x + 4, 20, &FONT_XS, "HON", K_DIM);
-        t[0] = 0;
-        {
-            const char *n = NOTE_NAME[((san % 12) + 12) % 12];
-            int k = 0;
-            while (*n)
-                t[k++] = *n++;
-            t[k++] = (char)('0' + (san / 12 - 1));
-            t[k] = 0;
-        }
-        cv_text(x + 4, 4, &FONT_S, t, K_DIM);
-        if (fm_bend_cents != 0.0f) {           /* the bend: a small dial beside the key number */
-            int32_t cx = 110, bw = (int32_t)(fm_bend_cents * 0.16f);
-            cv_round(cx - 20, 14, 40, 6, 3, K_LINE);
-            cv_round(bw < 0 ? cx + bw : cx, 14, (bw < 0 ? -bw : bw) + 4, 6, 3, K_KOTO);
-        }
-        {   /* the tuning and the scale, top right */
-            char line[40];
-            int k = 0;
-            const char *a = TN_NAME[proj.par[P_TUNING]], *b = SC_NAME[proj.par[P_SCALE]];
-            while (*a)
-                line[k++] = *a++;
-            line[k++] = ' ';
-            line[k++] = '/';
-            line[k++] = ' ';
-            while (*b)
-                line[k++] = *b++;
-            line[k] = 0;
-            cv_text(240 - 12 - text_w(&FONT_XS, line), 6, &FONT_XS, line, K_DIM);
-        }
-    }
-    {   /* the instrument, large: its name at the left in the biggest face that fits, its kanji at the right
-         * (Suiko-style), both centered on the band y 38..90; a patch sent from outside has no kanji */
-        const char *name = (const char *)fm_patch_label, *ja = fm_patch_custom ? "" : FM_PATCH_JA_LCD[proj.par[P_VOICE]];
-        int32_t jw = *ja ? text_w(&FONT_JPL, ja) : 0, room = 240 - 24 - (jw ? jw + 10 : 0);
-        const felucca_font_t *f = l_has(name) && text_w(&FONT_L, name) <= room ? &FONT_L
-                                : text_w(&FONT_M, name) <= room ? &FONT_M : &FONT_B;
-        cv_text(12, 64 - f->h / 2, f, name, fm_patch_custom ? K_KOTO : K_TEXT);
-        if (jw)
-            cv_text4(240 - 12 - jw, 64 - FONT_JPL.h / 2, &FONT_JPL, ja, K_TEXT);
-    }
-    draw_keys(98, 22);
-    for (i = 0; i < FM_NWHITE; i++)              /* the degree under each key, the tonics' row marked */
-        text_c(12 + i * 14, 124, &FONT_XS, DEG_NAME[i % 5], (i % 5) ? K_DIM : K_TEXT);
-    cv_blit(0, MAIN_Y);
-}
 
-static void draw_knobs(void)
-{
-    uint32_t h = hash(2166136261u, ui.view | (uint32_t)ui.touched << 8), i;
-    int now_touch = plat_ms() < ui.touch_until;
-    for (i = 0; i < 4; i++)
-        h = hash(h, (uint32_t)proj.par[VIEW_KNOB[ui.view][i]]);
-    h = hash(h, (uint32_t)now_touch);
-    if (h == ui.sig[2])
-        return;
-    ui.sig[2] = h;
-    cv_begin(240, KNB_H, K_BG);
-    cv_round(4, 2, 232, KNB_H - 6, 6, K_PANEL);
-    for (i = 0; i < 4; i++) {
-        int p = VIEW_KNOB[ui.view][i], lo, hi, v;
-        const fm_param_t *pi;
-        int32_t x = (int32_t)i * 60, cx = x + 30, bw;
-        int hot = now_touch && ui.touched == (int)i;
-        char t[16];
-        if (p == K_NONE)
-            continue;
-        pi = fm_param_info(p);
-        lo = pi->lo;
-        hi = pi->hi;
-        v = proj.par[p];
-        if (i)
-            cv_rect(x, 14, 1, KNB_H - 30, K_LINE);
-        text_c(cx, 6, &FONT_XS, pi->name, hot ? K_TEXT : K_DIM);
-        fm_param_text(p, v, t);
-        {
-            const char *q = t;
-            int lower = 0;
-            for (; *q; q++)
-                lower |= *q >= 'a' && *q <= 'z';
-            if (lower || text_w(&FONT_M, t) > 56)
-                text_c(cx, 26, &FONT_B, t, hot ? K_KOTO : K_TEXT);
-            else
-                text_c(cx, 22, &FONT_M, t, hot ? K_KOTO : K_TEXT);
-        }
-        bw = hi > lo ? (int32_t)(44 * (v - lo) / (hi - lo)) : 0;
-        cv_round(cx - 22, 50, 44, 6, 3, K_LINE);
-        if (lo < 0) {
-            int32_t m = cx - 22 + 44 * (0 - lo) / (hi - lo), e = cx - 22 + bw;
-            cv_round(e < m ? e : m, 50, (e < m ? m - e : e - m) + 6, 6, 3, hot ? K_KOTO : K_TONIC);
-        } else if (bw) {
-            cv_round(cx - 22, 50, bw < 6 ? 6 : bw, 6, 3, hot ? K_KOTO : K_TONIC);
-        }
-    }
-    cv_blit(0, KNB_Y);
-}
 
 static int amb_leds(void);
 
 static void leds(void)
 {
-    uint32_t b = 0, k = 0, i;
-    if (proj.mode && amb_leds())
-        return;
-    static const uint8_t VIEW_BTN[NVIEWS] = {B_HOME, B_FX, B_EDIT, B_SEL};
-    b |= 1u << VIEW_BTN[ui.view];
-    if (proj.par[P_VIB_ON])
-        b |= 1u << B_LFO;
-    if (proj.par[P_TRILL_ON])
-        b |= 1u << B_ARP;
-    if (proj.par[P_MONO])
-        b |= 1u << B_GLO;
-    if (proj.par[P_BLACK])
-        b |= 1u << B_SEQ;
-    {
-        for (i = 0; i < FM_NWHITE; i++)
-            if (fm_key_level[i] > 0.15f || (i % 5) == 0)   /* the tonics: landmarks, always lit */
-                k |= 1u << WHITE_K[i];
-        for (i = 0; i < FM_NBLACK; i++)
-            if (fm_key_level[FM_NWHITE + i] > 0.15f)
-                k |= 1u << BLACK_K[i];
+    if (!amb_leds()) {                             /* (no scene yet: all dark) */
+        plat_glow(0);
+        plat_leds(0, 0);
     }
-    plat_glow(1);
-    plat_leds(b, k);
 }
 
-/* AUTOSAVE: a few seconds after a change, when nothing sounds and nothing is touched (a flash erase
- * silences the audio for a moment) */
-#define AUTOSAVE_QUIET 20000u                  /* (was 4 s; a burst of turns is one save, and the
-                                                * journal lasts: on the FM-1, 65 saves in a session ran it out) */
-static void autosave(void)
-{
-    uint32_t now = plat_ms();
-    if (!ui.dirty || ui.btn || ui.keys || now - ui.act_t < AUTOSAVE_QUIET || fm_nvoices)
-        return;
-    if (!project_save_quick())
-        project_reclaim();                         /* the journal is full: a sector of it erased now, in the quiet
-                                                    * (nothing sounds, nothing touched) */
-    if (project_save() == 0) {
-        ui.dirty = 0;
-        ui.saved_t = now;
-#if ZN_HUD
-        hud.saves++;
-#endif
-    }
-}
 
 /* ------------------------------------------------------------ ambient --- */
 /* Ambient mode: a scene fills the screen (render8.c) and plays itself. The keys and knobs are the scene's
@@ -1268,58 +800,7 @@ static void amb_enter(void)
     amb.touch_until = 0;
 }
 
-static void amb_leave(void)
-{
-    fm_scene_gain(100);
-    fm_fx(FX_ON, 0);                               /* (the instrument's own reverb again) */
-    fm_part_send(7, 1);
-    fm_part_reso(2, 0);
-    fm_part_cutoff(7, 100);
-    fm_part_hp(1, 0);
-    fm_part_hp(2, 0);
-    fm_part_hp(3, 0);
-    fm_set(P_REVERB, proj.par[P_REVERB]);
-    if (amb.sc)
-        amb.sc->leave();
-    amb.sc = 0;
-    amb_midi_reset();
-    fm_voice_tap = 0;
-    fm_voice_off_tap = 0;
-    while (amb.jw && project_save_step() > 0)      /* (a journal save under way: finished now) */
-        ;
-    amb.jw = 0;
-    if (amb.save_at || amb.sleep_f < 1.0f) {       /* a save was on its way: the instrument's autosave takes it */
-        fm_set(P_LEVEL, proj.par[P_LEVEL]);        /* (and the sleep timer's fade let go) */
-        amb.save_at = 0;
-        amb.save_phase = 0;
-    }
-    amb.sleep = amb.asleep = 0;
-    amb.sleep_f = 1.0f;
-    r8_fade = r8_sleep = 256;
-    amb.fade_dir = 0;
-    lcd_sync();
-    ui.sig[0] = ui.sig[1] = ui.sig[2] = 0;         /* the instrument's screens redraw from scratch */
-    lcd_fill(0, 0, 240, 240, K_BG);
-}
 
-static void mode_set(int m)
-{
-    m = 1;                                         /* Boreal: always the scene (the koto mode is gone) */
-    if (m == proj.mode)
-        return;
-    fm_panic();                                    /* nothing of one mode rings on into the other */
-    if (proj.mode)
-        amb_leave();
-    proj.mode = (uint8_t)(m != 0);
-    mark_dirty();
-    if (proj.mode) {
-        amb_enter();
-        say("SCENE", amb.sc->name);
-    } else {
-        say("KOTO", "hold HOME: back");
-    }
-    ui.msg_until = plat_ms() + 3000u;
-}
 
 static void amb_quiet_save(int say_it)
 {
@@ -1714,7 +1195,7 @@ static void amb_tool(int b)
  *   CC 1          Activity (the mod wheel)
  *   Program       the scene (0 Sakura, 1 Koi, 2 Hotaru, 3 Boreal; round past the last)
  *   notes         channel 1: the scene's instrument (its notes' part), channel 2: its swells (the pads), channel 3: its
- *                 drone's sound; any other channel: the koto, as in the instrument
+ *                 drone's sound; any other channel: as channel 1
  *   CC 120, 123   everything off
  * and out (LFO toggles it, kept): the scene's notes as they are played, channel 1 its notes, 2 its swells, 3 its
  * drone, 4 the rest (chimes, runs, bowls), each with its own length, so a DAW can record the music or play other
@@ -1748,7 +1229,7 @@ static void amb_mo_all_off(void)
 static void amb_mo_voice(int id, int part, float cents, int vel, int dur_ms)
 {
     int i = id - FM_VOICE_ID, n;
-    if (!proj.midi_out || !proj.mode || i < 0 || i >= 96 || id >= AMB_LIVE_ID)
+    if (!proj.midi_out || i < 0 || i >= 96 || id >= AMB_LIVE_ID)
         return;                                 /* (off; or a note that came in over MIDI: never sent back) */
     amb_mo_off(i);
     n = (int)fm_floorf(69.0f + cents * 0.01f + 0.5f);
@@ -1857,12 +1338,8 @@ static void amb_midi_in(void)
             cd_clock_start();
         } else if (((pkt >> 8) & 0xFFu) == 0xFCu)   /* Stop */
             cd_play(0);
-        else if ((st == 0x90u || st == 0x80u) && ch <= 2u)
-            amb_live_note((int)ch, (int)n, st == 0x90u ? (int)v : 0);
-        else if (st == 0x90u && v)
-            fm_note_vel(FM_NOTE_ID + (int)n, 1, 100.0f * ((float)n - 69.0f), (int)v);
-        else if (st == 0x80u || st == 0x90u)
-            fm_note(FM_NOTE_ID + (int)n, 0, 0.0f);
+        else if (st == 0x90u || st == 0x80u)       /* (channels 4-16: as channel 1, the notes) */
+            amb_live_note(ch <= 2u ? (int)ch : 0, (int)n, st == 0x90u ? (int)v : 0);
         else if (st == 0xB0u && (n == 123u || n == 120u)) {
             int i;
             fm_panic();
@@ -1918,8 +1395,6 @@ static void amb_input(void)
             ui.btn_used &= ~m;
             if (i == B_OCTDN || i == B_OCTUP)
                 oct_press(i == B_OCTUP);           /* the octave of the scene's notes; both held: reserved */
-            else if (i == B_HOME)
-                ui.home_t = plat_ms();
             else if (i == B_SAVE)
                 ui.save_t = plat_ms();
         } else if (i == B_OCTDN || i == B_OCTUP) {
@@ -1936,7 +1411,6 @@ static void amb_input(void)
             amb_button((int)i);
         }
     }
-    (void)home_held();                             /* (Boreal: no koto mode any more; HOME held does nothing) */
     if (save_hold())
         return;
     amb_midi_in();                                 /* (live control: CCs, notes on the scene's parts, programs) */
@@ -2302,8 +1776,6 @@ static void amb_frame(void)
     if (dt > 50u)
         dt = 50u;
     amb_input();
-    if (!proj.mode)
-        return;                                    /* HOME held: back to the instrument */
     amb_save_tick(now, dt);
     amb_dly_tick();
     amb_batt_tick(now);
@@ -2371,15 +1843,13 @@ static void reset_all(void)
     amb.save_phase = 0;
     {
         uint32_t seq = proj.save_seq;              /* the count goes on: the reset must be newer than every save */
-        uint8_t scene = proj.scene, mode = proj.mode;
+        uint8_t scene = proj.scene;
         project_defaults();                        /* before it, or the next power-on loads one of them */
         proj.save_seq = seq;
         proj.scene = scene;                        /* the scene stays */
-        proj.mode = mode;
     }
     project_apply();
     r8_fade = 256;
-    ui.view = V_HOME;
     for (i = 0; i < 3; i++)
         ui.sig[i] = 0;
     if (project_save() == 0)
@@ -2389,8 +1859,7 @@ static void reset_all(void)
 #endif
     lcd_sync();
     lcd_fill(0, 0, 240, 240, K_BG);
-    if (proj.mode)
-        amb_enter();
+    amb_enter();
     say("RESET", "ALL DEFAULTS");
     amb.welcome_until = plat_ms() + 15000u;
 }
@@ -2428,11 +1897,10 @@ void ui_init(void)
 {
     memset(&ui, 0, sizeof ui);
     ui.touched = -1;
-    ui.tuning_prev = TN_SUIKO;
     lcd_fill(0, 0, 240, 240, K_BG);
     amb.sc = 0;
-    if (proj.mode)
-        amb_enter();
+    proj.mode = 1;                                 /* (the field stays in the saved project: always a scene) */
+    amb_enter();
     if (project_fresh)
         amb.welcome_until = plat_ms() + 15000u;
 }
@@ -2442,29 +1910,9 @@ void ui_frame(void)
 #if ZN_HUD
     hud_tick();
 #endif
-    if (proj.mode) {
-        amb_frame();
-        if (proj.mode) {
-            leds();
-            ui.frame++;
-            return;
-        }
-    }
-    input();
-    if (proj.mode)
-        return;                                    /* HOME held: the scene draws from the next frame */
-    autosave();
-    draw_header();
-    draw_main();
-    draw_knobs();
+    amb_frame();                                   /* (Boreal: always the scene; the koto mode is gone) */
     leds();
     ui.frame++;
 }
 
-void ui_input_only(void)
-{
-    if (proj.mode)
-        amb_input();
-    else
-        input();
-}
+void ui_input_only(void) { amb_input(); }

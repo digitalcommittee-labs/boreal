@@ -128,14 +128,6 @@ static void post(uint32_t c, int a, int b, float f)
         post_commit();
 }
 void fm_set(int p, int v) { post(C_SET, p, v, 0.0f); }
-void fm_key(int key, int on) { post(C_KEY, key, on, 0.0f); }
-void fm_note(int id, int on, float cents) { post(C_NOTE, id, on ? 1 : 0, cents); }
-void fm_note_vel(int id, int on, float cents, int vel)   /* b: bit 0 on, bits 1.. the velocity (MIDI in) */
-{
-    post(C_NOTE, id, on ? 1 | (vel < 1 ? 1 : vel > 127 ? 127 : vel) << 1 : 0, cents);
-}
-void fm_ornament(int orn, int on) { post(C_ORN, orn, on, 0.0f); }
-void fm_bend(int which, int down, int note_held) { post(C_BEND, which, down | note_held << 1, 0.0f); }
 void fm_panic(void) { post(C_PANIC, 0, 0, 0.0f); }
 static void post_part(int part, int what, int v)
 {
@@ -245,7 +237,6 @@ void fm_patch_get(uint8_t *pk)
 }
 int fm_patch_count(void) { return FM_NPATCH; }
 const char *fm_patch_name(int i) { return FM_PATCH_NAME[(i < 0 || i >= FM_NPATCH) ? 0 : i]; }
-const char *fm_patch_ja(int i) { return FM_PATCH_JA[(i < 0 || i >= FM_NPATCH) ? 0 : i]; }
 const uint8_t *fm_patch_builtin(int i) { return FM_PATCH[(i < 0 || i >= FM_NPATCH) ? 0 : i]; }
 
 /* --------------------------------------------------------------- state --- */
@@ -493,19 +484,6 @@ static void pluck(int i, int id, float cents, float next_up, int fresh)
 }
 
 /* voice i slides to key id without a new attack (SLIDE, or 単音 with SLIDE) */
-static void slide_to(int i, int id, float cents, float next_up)
-{
-    voice_t *v = &vc[i];
-    v->id = id;
-    v->base = cents;
-    v->next_up = next_up;
-    v->pitch.k = k_slide;
-    v->sliding = 1;
-    smooth_set(&v->pitch, cents);
-    v->order = ++order_n;
-    bend_voice = i;
-    bend_targets();
-}
 
 /* key-up: 余韻 is the release. The FM6 envelope is not told (its own R4 would cut a long 余韻 short): the
  * note keeps decaying as it would under a held key and the 余韻 gain takes it away, 20 ms .. 12 s */
@@ -531,88 +509,10 @@ static void release(int i)
     midi_off(v);
 }
 
-static void held_push(int id)
-{
-    int k;
-    for (k = 0; k < nheld; k++)
-        if (held[k] == id)
-            return;
-    if (nheld < 64)
-        held[nheld++] = id;
-}
-static void held_remove(int id)
-{
-    int k, j = 0;
-    for (k = 0; k < nheld; k++)
-        if (held[k] != id)
-            held[j++] = held[k];
-    nheld = j;
-}
 
 /* the legato voice (単音, or SLIDE): the one voice that follows the held stack */
-static int legato_voice(void)
-{
-    int i, best = -1;
-    uint32_t newest = 0;
-    for (i = 0; i < FM_NVOICE; i++)
-        if (vc[i].live && vc[i].down && vc[i].order >= newest) {
-            newest = vc[i].order;
-            best = i;
-        }
-    return best;
-}
 
-static void note_on(int id, float cents, float next_up)
-{
-    int i = find_voice(id), lv;
-    held_push(id);
-    if (i >= 0) {                                  /* the same key again: re-excite its own voice */
-        pluck(i, id, cents, next_up, 0);
-        return;
-    }
-    lv = legato_voice();
-    if (par[P_MONO] && lv >= 0) {                  /* 単音: the one voice moves to the new key */
-        if (par[P_SLIDE])
-            slide_to(lv, id, cents, next_up);
-        else
-            pluck(lv, id, cents, next_up, 0);
-        return;
-    }
-    if (par[P_SLIDE] && lv >= 0) {                 /* SLIDE in 和音: the most recent voice slides, the rest ring */
-        slide_to(lv, id, cents, next_up);
-        return;
-    }
-    i = alloc_voice();
-#ifdef FM_NO_SMOOTH
-    pluck(i, id, cents, next_up, 1);
-#else
-    pluck(i, id, cents, next_up, !vc[i].live);
-#endif
-}
 
-static void note_off(int id)
-{
-    int i = find_voice(id), lv;
-    held_remove(id);
-    if (i < 0)
-        return;
-    if ((par[P_MONO] || par[P_SLIDE]) && nheld > 0 && vc[i].down) {   /* back to the key still held */
-        int back = held[nheld - 1];
-        float nu, c = back < FM_NKEY ? key_cents(back, &nu) : vc[i].base;
-        if (find_voice(back) >= 0) {              /* it sounds already (poly before the switch): this one just goes
-                                                   * (else the held key had two voices, one never let go) */
-            release(i);
-            return;
-        }
-        lv = i;
-        if (par[P_SLIDE])
-            slide_to(lv, back, c, nu);
-        else
-            pluck(lv, back, c, nu, 0);
-        return;
-    }
-    release(i);
-}
 
 /* a scene note (fm_voice): its own voice, outside the instrument's held stack, mono and slide. Pan is
  * constant power, normalized so the center is unity (the instrument's level is unchanged) */
@@ -655,12 +555,6 @@ int fm_voice_held(int id)
     return 0;
 }
 
-static void all_off(void)
-{
-    int i;
-    for (i = 0; i < FM_NVOICE; i++)
-        release(i);
-}
 
 static void quiet(void)
 {
@@ -858,40 +752,6 @@ static void drain(void)
         q_r++;
         switch (c.c) {
         case C_SET: apply(c.a, c.b); break;
-        case C_KEY:
-            if (c.a < FM_NKEY) {
-                if (c.b) {
-                    float nu, cents = key_cents(c.a, &nu);
-                    note_on(c.a, cents, nu);
-                } else {
-                    note_off(c.a);
-                }
-            }
-            break;
-        case C_NOTE:
-            if (c.b) {
-                note_vel = c.b >> 1 ? c.b >> 1 : 100;
-                note_on(c.a, c.f, 100.0f);
-                note_vel = 100;
-            } else
-                note_off(c.a);
-            break;
-        case C_ORN:
-            if (c.a < ORN_N) {
-                orn[c.a] = (uint8_t)(c.b != 0);
-                if (c.a == ORN_DAMP && c.b) {      /* damp: every note let go fast, whatever 余韻 says */
-                    int i;
-                    for (i = 0; i < FM_NVOICE; i++)
-                        if (vc[i].live) {
-                            release(i);
-                            vc[i].yo_m = fm_expf(-6.9078f / (0.03f * FM_SR));
-                        }
-                }
-            }
-            break;
-        case C_BEND:
-            bend_button(&bend, c.a, c.b & 1, (c.b >> 1) & 1, ms_count);
-            break;
         case C_PANIC: quiet(); break;
         case C_VOICE: voice_on(c.a, c.part, c.f, c.vel, c.pan, c.b); break;
         case C_VOICE_OFF: {

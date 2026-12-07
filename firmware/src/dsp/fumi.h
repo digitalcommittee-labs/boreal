@@ -52,11 +52,6 @@ enum { ORN_VIB, ORN_TRILL, ORN_DAMP, ORN_STRONG, ORN_N };   /* fm_ornament */
 /* commands (main loop -> render) */
 void fm_init(void);
 void fm_set(int param, int value);
-void fm_key(int key, int on);                    /* a panel key, FM_NKEY ids */
-void fm_note(int id, int on, float cents);       /* any pitch (cents from A4): MIDI, the bench; id >= FM_NOTE_ID */
-void fm_note_vel(int id, int on, float cents, int vel);   /* the same at a velocity (MIDI in: 1..127) */
-void fm_ornament(int orn, int on);               /* momentary techniques on the sounding notes */
-void fm_bend(int which, int down, int note_held);   /* OCT- / OCT+ (bend.h BEND_DOWN / BEND_UP) */
 void fm_panic(void);
 /* ZEN-1's parts: layers of a scene, each its own patch, release and level. Part 0 is the instrument and
  * follows P_VOICE and 余韻; fm_part_* on part 0 is ignored. */
@@ -125,7 +120,6 @@ void fm_patch_set(const uint8_t *packed128);     /* the current patch (a DX7-for
 void fm_patch_get(uint8_t *packed128);           /* main loop: the patch the render uses */
 int fm_patch_count(void);                        /* FuMi's own patches (P_VOICE) */
 const char *fm_patch_name(int i);
-const char *fm_patch_ja(int i);                   /* its Japanese name, UTF-8 (the screen uses zen_kanji.h) */
 const uint8_t *fm_patch_builtin(int i);          /* its packed record */
 float fm_key_cents(int key);                     /* main loop: the pitch a panel key plays now, cents from A4 */
 

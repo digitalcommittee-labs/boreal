@@ -103,7 +103,6 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
                 fb[(y + j) * 240u + x + i] = px[j * w + i];
 }
 #include "../firmware/src/gfx.c"
-#include "../firmware/src/app/zen_kanji.h"                  /* the patches' Japanese names for the screen (needs felucca_font_t) */
 
 
 /* ---------------------------------------------------------- platform --- */
@@ -521,9 +520,7 @@ static int key_of(const char *s)
 static int expect(const char *what, const char *val)
 {
     int got;
-    if (!strcmp(what, "view"))
-        got = ui.view;
-    else if (!strcmp(what, "quick"))           /* the journal has a slot left (a save with no pause) */
+    if (!strcmp(what, "quick"))           /* the journal has a slot left (a save with no pause) */
         got = (long)project_save_quick();
     else if (!strcmp(what, "dirty"))
         got = ui.dirty;
@@ -965,7 +962,7 @@ int main(int argc, char **argv)
             if (cmd[0] == 'k')
                 knob_set(P_HON, proj.par[P_HON] + atoi(a));
             else
-                param_step(P_SCALE, atoi(a));
+                knob_set(P_SCALE, proj.par[P_SCALE] + atoi(a));
             cd_drift_home();
             run_ms(20);
         } else if (!strcmp(cmd, "dawns")) {         /* dawns N: N of the scene's dawns now (the key's slow drift, * a day is half an hour) */

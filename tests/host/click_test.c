@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The click regression test (docs/research/04): a held note while bend steps, a tuning switch, a 本数 change,
- * a level change, a voice steal and a key-up go by. A click is a sample-to-sample jump far above what the
+/* The click regression test (docs/research/04): a held pad while the level and cutoff
+ * change, a voice steal and a note off go by. A click is a sample-to-sample jump far above what the
  * waveform's own slope allows: |x[i] - x[i-1]| > 8 x the RMS of the differences over the previous 50 ms.
  * Built with -DFM_NO_SMOOTH the engine jumps instead of gliding and this test must fail (run_tests.sh
  * proves that once). */
@@ -11,7 +11,7 @@
 
 void fm_midi_out(uint32_t st, uint32_t d1, uint32_t d2) { (void)st; (void)d1; (void)d2; }
 
-static float buf[6 * 44100];
+static float buf[8 * 44100];
 static int32_t blk[2 * 256];
 static int pos;
 static void run(int n)
@@ -47,55 +47,14 @@ static int clicks(int from, int to, const char *what)
 int main(void)
 {
     int i, start, total = 0;
-    uint8_t pk[128], v[FP_SIZE + 1];
     fm_init();
     fm_set(P_REVERB, 0);
-    fm_set(P_YOIN, 100);
     fm_set(P_LEVEL, 70);
-    /* a sustaining carrier, held at L3 */
-    memset(v, 0, sizeof v);
-    for (i = 0; i < 6; i++) {
-        uint8_t *op = v + i * FP_OP;
-        int k;
-        for (k = 0; k < 4; k++) {
-            op[FP_R1 + k] = 99;
-            op[FP_L1 + k] = (uint8_t)(k < 3 ? 99 : 0);
-        }
-        op[FP_R1 + 3] = 60;
-        op[FP_BP] = 39;
-        op[FP_FC] = 1;
-        op[FP_DET] = 7;
-        op[FP_OL] = (uint8_t)(i == 5 ? 99 : 0);
-    }
-    v[FP_OKS] = 1;
-    v[FP_LFS] = 35;
-    v[FP_TRNSP] = 24;
-    fm6_pack(v, pk);
-    fm_patch_set(pk);
+    fm_part_patch(2, ZN_SOFT_PAD);                 /* a held pad (Boreal's voices: the koto's keys are gone) */
+    fm_part_patch(1, ZN_DEEP_PAD);
     run(2048);
-    fm_key(5, 1);
+    fm_voice(FM_VOICE_ID, 2, 0.0f, 100, 64, 0);
     run(8192);
-
-    start = pos;
-    fm_bend(BEND_UP, 1, 1);
-    run(8192);
-    fm_bend(BEND_UP, 0, 1);
-    run(8192);
-    total += clicks(start, pos, "bend up and back");
-
-    start = pos;
-    fm_set(P_TUNING, TN_EQUAL);
-    run(8192);
-    fm_set(P_TUNING, TN_SUIKO);
-    run(8192);
-    total += clicks(start, pos, "tuning switch");
-
-    start = pos;
-    fm_set(P_HON, 9);
-    run(8192);
-    fm_set(P_HON, 4);
-    run(8192);
-    total += clicks(start, pos, "本数 change");
 
     start = pos;
     fm_set(P_LEVEL, 20);
@@ -105,25 +64,33 @@ int main(void)
     total += clicks(start, pos, "level change");
 
     start = pos;
-    for (i = 0; i < FM_NVOICE + 1; i++)            /* fill the voices (key 5 is held already), then one more: a steal */
-        if (i != 5)
-            fm_key(i, 1);
-    run(4096);
-    fm_key(FM_NVOICE + 1, 1);
+    fm_part_cutoff(2, 30);
     run(8192);
-    total += clicks(start, pos, "voice steal");
-    for (i = 0; i <= FM_NVOICE + 1; i++)
-        if (i != 5)
-            fm_key(i, 0);
+    fm_part_cutoff(2, 100);
     run(8192);
+    total += clicks(start, pos, "cutoff change");
 
     start = pos;
-    fm_set(P_YOIN, 0);
-    run(2048);
-    fm_key(5, 0);
+    for (i = 1; i <= FM_NVOICE; i++)               /* fill the voices (the pad holds one), then one more: a steal */
+        fm_voice(FM_VOICE_ID + i, 1, 100.0f * (float)(i % 12), 90, 64, 0);
+    run(44100);
+    fm_voice(FM_VOICE_ID + FM_NVOICE + 1, 1, 700.0f, 90, 64, 0);
     run(8192);
-    total += clicks(start, pos, "key-up with short 余韻");
+    total += clicks(start, pos, "voice steal");
 
-    CHECK("no clicks through bend, tuning switch, 本数, level, steal and key-up", total == 0);
+    start = pos;                                   /* the held pad's own note again: the same voice taken, mid-swing */
+    for (i = 1; i <= FM_NVOICE + 1; i++)
+        fm_voice_off(FM_VOICE_ID + i);
+    run(44100);
+    fm_voice(FM_VOICE_ID, 2, 700.0f, 120, 64, 0);
+    run(8192);
+    total += clicks(start, pos, "retrigger");
+
+    start = pos;
+    fm_voice_off(FM_VOICE_ID);
+    run(16384);
+    total += clicks(start, pos, "note off");
+
+    CHECK("no clicks through level, cutoff, steal, retrigger and note off", total == 0);
     return tu_done("click");
 }

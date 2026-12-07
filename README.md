@@ -91,7 +91,6 @@ be developed and tested without the hardware.
 | `firmware/hal/`, `firmware/loader/`, `firmware/src/*.c` | The platform (Felucca's, via FoMni), kept byte-for-byte; `tools/guard_platform.sh` checks it |
 | `host/`, `web/emu/` | The host simulator and the browser emulator |
 | `web/site/`, `web/zen_installer.html` | The landing page, the guide and the web installer (`tools/make_pages.py`) |
-| `web/bench/` | FuMi-1's audition bench for voicing FM patches (a developer's tool, not on the site) |
 | `tools/` | Build, install, rescue, and the generators for patches, samples, fonts and the moon |
 | `assets/` | Fonts, the CC0 recordings and the NASA moon map, each with its source |
 | `tests/` | Host unit tests and the simulator scenarios |

@@ -15,7 +15,7 @@ complete corresponding source under the same license.
 | `firmware/src/dsp/fm6_core.c`: the 6-operator FM synthesis, msfa (Dexed) ported to integer C | Felucca's port of msfa, Copyright 2012 Google Inc., 2016–2025 Pascal Gauthier; only msfa is used (Dexed itself is GPL-3.0) | Apache-2.0 (`LICENSES/Apache-2.0-msfa.txt`) |
 | `firmware/src/dsp/fm6_patch.c` (patch formats), `tools/gen_fm6_tables.py` and the generated `fm6_tables.h`, the helpers in `tools/fumi_patches.py` | Felucca's `eng_fm6.c`, `tools/gen_tables.py`, `tools/gen_fm6_patches.py` | GPL-3.0-only |
 | `firmware/src/dsp/fastmath.h` | Felucca, via FoMni | GPL-3.0-only |
-| The pitch core, the instrument (`firmware/src/dsp/{tuning,smooth,bend,fumi}.*`, `fumi_patches.h`), `web/bench/`, `tools/{analyze_ref,syx_dump,fumi_patches,check_no_double}.py`, `tools/koto_search.c`, `tools/guard_platform.sh` | [FuMi-1](https://github.com/cartesive/fumi-1) | GPL-3.0-only |
+| The pitch core, the instrument (`firmware/src/dsp/{tuning,smooth,bend,fumi}.*`, `fumi_patches.h`), `tools/{analyze_ref,syx_dump,fumi_patches,check_no_double}.py`, `tools/guard_platform.sh` | [FuMi-1](https://github.com/cartesive/fumi-1) | GPL-3.0-only |
 | Everything else: the scenes, the conductor, the renderer and UI (`firmware/src/app/`), the nature beds (`firmware/src/dsp/bed.c`, `zen_*.h`), `tools/zen_*`, the site and guide (`web/site/`), `tests/`, `docs/` | ZEN-1 | GPL-3.0-only |
 
 ## Third-party material
@@ -24,7 +24,6 @@ complete corresponding source under the same license.
 | --- | --- | --- |
 | Barlow Semi Condensed (The Barlow Project Authors), the UI face | SIL OFL 1.1 | `assets/fonts/BarlowSemiCondensed-*.ttf`, `assets/fonts/Barlow-OFL.txt` |
 | Terminus (Dimitar Toshkov Zhekov), an alternative font set | SIL OFL 1.1 | `assets/fonts/ter-u*.bdf`, `assets/fonts/Terminus-LICENSE.txt` |
-| Noto Sans CJK, the seventeen kanji of the instruments' names, as bitmaps (`tools/gen_kanji.py`) | SIL OFL 1.1 | `firmware/src/app/zen_kanji.h` |
 | Nature recordings from Freesound (BurghRecords, Anya_Media, Defelozedd94, shaunhillyard, warukunai, afleetingspeck, Breviceps, thegoosington) | CC0 | `assets/sounds/` (sources in its README), coded into `firmware/src/dsp/zen_samples.h` |
 | The Moon's near side, NASA Scientific Visualization Studio CGI Moon Kit (LRO) | Public domain | `assets/images/`, coded into `firmware/src/app/zen_moon.h` |
 | JieLi AC79 SDK: `uboot.boot`, `cfg_tool.bin`, `eq_cfg_hw.bin` are read from your SDK checkout at build time and placed in the package; no SDK files are in this tree | Apache-2.0 | <https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK> |
