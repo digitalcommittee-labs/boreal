@@ -708,7 +708,7 @@ static void bo_mix_levels(void)
 }
 static void bo_depth_send(void)
 {
-    int d = bo.kv[BK_DEPTH] + (int)(25.0f * bo.cloud);   /* (a storm: muffled) */
+    int d = PROJ_G(G_WARMTH) + (int)(25.0f * bo.cloud);   /* (the FX's Warmth; a storm: muffled) */
     bo.depth_sent = d;
     cd_depth_send(d);
 }
@@ -786,7 +786,7 @@ SC_SMALL static void bo_enter(uint32_t seed, int16_t *kv)
     cd_drone(1);
     cd_pad_set(0, 0, 1);                              /* (no pad) */
     cd.no_rests = kv[BK_RESTS] == 1;
-    fm_tape(0);
+    fm_tape(PROJ_G(G_TAPE));                          /* (the FX's Tape) */
     fm_bed_style(FM_BED_WIND, kv[BK_AIRIS]);
     fm_bed(FM_BED_RAIN, 0);
     bo_nature();
@@ -806,7 +806,7 @@ SC_SMALL static void bo_leave(void)
     fm_part_keep(7, 0);
     fm_part_cutoff(2, 100);
     cd_stop();
-    fm_tape(0);
+    fm_tape(0);                                       /* (the FX's Tape: the instrument's none) */
     fm_depth(0);
     r8_dark(0);
     for (b = 0; b < FM_NBED; b++)

@@ -590,7 +590,7 @@ static int expect(const char *what, const char *val)
         int n = atoi(what + 9), id = what[8] == 'w' ? WHITE_K[n & 15] : BLACK_K[n % 11];
         got = (lit_keys >> id & 1u) ? 2 : (dim_set ? (int)(dim_keys >> id & 1u) : 0);
     }
-    else if (!strcmp(what, "scene"))              /* which scene (SCENES[] in ui.c: 0 Sakura, 1 Koi, 2 Hotaru) */
+    else if (!strcmp(what, "scene"))              /* which scene (SCENES[] in ui.c: 0 Boreal) */
         got = proj.scene;
     else if (!strncmp(what, "sound", 5))          /* soundN: scene slot N's sounds' version, as saved */
         got = proj.sound[atoi(what + 5) & 3];
@@ -649,20 +649,7 @@ static int expect(const char *what, const char *val)
         got = fm_voice_held(FM_VOICE_ID + atoi(what + 5));
     else if (!strcmp(what, "midiout"))            /* a scene's notes sent out over MIDI (LFO): 0 off, 1 on */
         got = proj.midi_out;
-    else if (!strcmp(what, "aulanded"))           /* Automne: leaves landed (near); gusts; keys; animal calls; leaves
-                                                  * falling now */
-        got = (long)au.landed;
-    else if (!strcmp(what, "augusts"))
-        got = (long)au.gusts;
-    else if (!strcmp(what, "aukeys"))
-        got = (long)au.keys;
-    else if (!strcmp(what, "aucalls"))
-        got = (long)au.calls;
-    else if (!strcmp(what, "leaves")) {
-        int i;
-        for (got = 0, i = 0; i < AU_NLEAF; i++)
-            got += au_l[i].on;
-    } else if (!strcmp(what, "owls2"))              /* Boreal: owl calls */
+    else if (!strcmp(what, "owls2"))              /* Boreal: owl calls */
         got = (long)bo.owls;
     else if (!strcmp(what, "basses"))             /* Boreal: bass drone notes begun */
         got = (long)bo.basses;

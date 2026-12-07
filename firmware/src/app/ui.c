@@ -113,8 +113,7 @@ static void knob_set(int p, int v);
 #include "../dsp/zen_patches.h"                 /* ZEN-1's own patch ids (ZN_SOFT_PAD ...) */
 #include "conductor.c"
 #include "scene_boreal.c"
-#include "scene_automne.c"
-static const scene_t *const SCENES[] = {&SCENE_BOREAL, &SCENE_AUTOMNE};   /* (the Bench load test went:
+static const scene_t *const SCENES[] = {&SCENE_BOREAL};   /* (the Bench load test went:
                                                                                      * "jarring" between scenes; its slot 1 is free) */
 #define NSCENES ((int)(sizeof SCENES / sizeof SCENES[0]))
 
@@ -987,9 +986,9 @@ static const char *const AMB_REV_NAME[6] = {"Plate", "Room", "Hall", "Cathedral"
 static const char *const AMB_DLY_NAME[8] = {"1/16", "1/8 T", "1/8", "1/8 Dot", "1/4 T", "1/4", "1/4 Dot", "1/2"};
 static const float AMB_DLY_BEATS[8] = {0.25f, 1.0f / 3.0f, 0.5f, 0.75f, 2.0f / 3.0f, 1.0f, 1.5f, 2.0f};
 static const uint8_t AMB_G_LIST[16] = {0, 0, 0, 6, 0, 8, 0, 0, 0, 5};   /* (a list's length; 0: 0..100) */
-static const uint8_t AMB_G_DEF[16] = {0, 80, 25, 0, 60, 3, 40, 40, 50, 2};
-static const char *const AMB_G_NAMES[10] = {"Resonance", "Reverb", "Delay", "Reverb", "Length", "Time", "Feedback",
-                                            "Wind", "Gusts", "Octave"};
+static const uint8_t AMB_G_DEF[16] = {0, 80, 25, 0, 60, 3, 40, 40, 50, 2, 0, 0, 10, 0};
+static const char *const AMB_G_NAMES[G_NG] = {"Resonance", "Reverb", "Delay", "Reverb", "Length", "Time", "Feedback",
+                                              "Wind", "Gusts", "Octave", "Chorus", "Tape", "Warmth", "Lo-Fi"};
 static int amb_dly_ms;
 static void amb_g_defaults(void)                   /* (their first values, once) */
 {
@@ -1000,11 +999,17 @@ static void amb_g_defaults(void)                   /* (their first values, once)
         proj.scale = 3;
         proj.chord_type = 0;
     }
-    if (PROJ_G(G_MAGIC) == G_MAGIC_V)
+    if (PROJ_G(G_MAGIC) == G_MAGIC_V) {
+        if (PROJ_G(14) != 1) {                     /* (saved before the second FX page: its as made) */
+            PROJ_G(G_WARMTH) = AMB_G_DEF[G_WARMTH];
+            PROJ_G(14) = 1;
+        }
         return;
+    }
     for (i = 0; i < 15; i++)
         PROJ_G(i) = AMB_G_DEF[i];
     PROJ_G(G_MAGIC) = G_MAGIC_V;
+    PROJ_G(14) = 1;                                /* (the second FX page's settings given theirs too) */
 }
 static void amb_g_send(int i)                      /* one to the sound */
 {
@@ -1017,6 +1022,10 @@ static void amb_g_send(int i)                      /* one to the sound */
     case G_REVLEN: fm_fx(FX_REV_LEN, v); break;
     case G_DLYFB: fm_fx(FX_DLY_FB, v); break;
     case G_DLYTIME: amb_dly_ms = -1; break;        /* (amb_dly_tick: from the tempo) */
+    case G_CHORUS: fm_fx(FX_CHORUS, v); break;
+    case G_LOFI: fm_fx(FX_LOFI, v); break;
+    case G_TAPE: fm_tape(v); break;
+    case G_WARMTH: cd_depth_send(v); break;        /* (the scene adds its weather's to it as it goes) */
     default: break;                               /* (the wind: the scene reads it; the octave: the conductor) */
     }
 }
@@ -1041,7 +1050,7 @@ static void amb_g_turn(int i, int32_t e)
 static void amb_g_text(int i, char *n, char *v)
 {
     int x = PROJ_G(i);
-    copy_str(n, i < 10 ? AMB_G_NAMES[i] : "", 11);
+    copy_str(n, i < G_NG ? AMB_G_NAMES[i] : "", 11);
     v[0] = 0;
     if (i == G_REVTYPE)
         copy_str(v, AMB_REV_NAME[x % 6], 11);
@@ -1049,7 +1058,7 @@ static void amb_g_text(int i, char *n, char *v)
         copy_str(v, AMB_DLY_NAME[x % 8], 11);
     else if (i == G_OCTAVE)
         copy_str(v, AMB_OCT_NAME[x % 5], 11);
-    else if (i < 10)
+    else if (i < G_NG)
         itoa_u((uint32_t)x, v);
 }
 /* the Tempo page (EDIT; not among FX's pages): Tempo, Sync, Chords, Phrase: the project's, every scene's (the
@@ -1208,7 +1217,7 @@ static void amb_enter(void)
     fm_part_send(7, 0);
     {
         int g;
-        for (g = 0; g < 10; g++)
+        for (g = 0; g < G_NG; g++)
             amb_g_send(g);
     }
     r8_dark(0);                                    /* (a scene that wants a dark curve asks in its enter) */
@@ -1461,17 +1470,21 @@ static void amb_fade_tick(uint32_t dt)
 /* the pages, in order (SELECT turns through them, round; FX: the FX page; EDIT: Tempo, Chords): each four knobs
  * (-1 none). A scene's own knobs by number (both scenes keep the same numbers for the same thing), the Key page's
  * 16..18, the shared settings SC_G0 + G_* */
-#define AMB_NP 7
-enum { AP_MAIN, AP_MIX, AP_KEY, AP_SOUND, AP_NATURE, AP_FX, AP_ELEM };
-static const char *const AMB_PN[AMB_NP] = {"Main", "Mix", "Key", "Sound", "Nature", "FX", "Elements"};
-static const char *const AMB_PN_SHORT[AMB_NP] = {"Main", "Mix", "Key", "Snd", "Nat", "FX", "Elem"};
+#define AMB_NP 6
+enum { AP_MAIN, AP_MIX, AP_KEY, AP_SOUND, AP_NATURE, AP_ELEM };
+static const char *const AMB_PN[AMB_NP] = {"Main", "Mix", "Key", "Sound", "Nature", "Elements"};
+static const char *const AMB_PN_SHORT[AMB_NP] = {"Main", "Mix", "Key", "Snd", "Nat", "Elem"};
+/* the FX button's own pages (not among SELECT's): Space (the reverb, the delay), Color (chorus, tape, warmth, lo-fi) */
+#define AMB_FX_PAGE (SC_NPAGE + 2)
+#define AMB_FX2_PAGE (SC_NPAGE + 3)
+static const int8_t AMB_FXK[2][4] = {{SC_G0 + G_REVTYPE, SC_G0 + G_REVLEN, SC_G0 + G_DLYTIME, SC_G0 + G_DLYFB},
+                                     {SC_G0 + G_CHORUS, SC_G0 + G_TAPE, SC_G0 + G_WARMTH, SC_G0 + G_LOFI}};
 static const int8_t AMB_PK[AMB_NP][4] = {
     {3, SC_G0 + G_RESO, SC_G0 + G_REVWET, SC_G0 + G_DLYWET},          /* Main: Cutoff, Resonance, Reverb, Delay */
     {4, 5, 7, 6},                                                     /* Mix: Note, Pad, Bass, Texture */
     {SC_KEY0, SC_KEY0 + 1, SC_KEY0 + 2, -1},                          /* Key: Key, Range, Octave */
     {2, 21, 20, 8},                                                   /* Sound: Note, Pad, Bass, Texture */
     {24, 25, 32, 33},                                                 /* Nature: Nature, its volume, Animals, theirs */
-    {SC_G0 + G_REVTYPE, SC_G0 + G_REVLEN, SC_G0 + G_DLYTIME, SC_G0 + G_DLYFB},   /* FX */
     {SC_G0 + G_WINDRATE, SC_G0 + G_WINDFORCE, 1, 22},                 /* Elements: Wind, Gusts, Activity, Rests */
 };
 static int amb_npage(void) { return AMB_NP; }
@@ -1484,12 +1497,14 @@ static int amb_knob_at(int p)                     /* knob place p (a page x 4 + 
         return SC_TEMPO0 + j;
     if (pg == AMB_SEQ_PAGE)
         return SC_SEQ0 + j;
+    if (pg == AMB_FX_PAGE || pg == AMB_FX2_PAGE)
+        return AMB_FXK[pg - AMB_FX_PAGE][j];
     return -1;
 }
 static int amb_knob_pos(int n)
 {
     int p;
-    for (p = 0; p < (AMB_SEQ_PAGE + 1) * 4; p++)
+    for (p = 0; p < (AMB_FX2_PAGE + 1) * 4; p++)
         if (amb_knob_at(p) == n)
             return p;
     return -1;
@@ -1555,8 +1570,15 @@ static void amb_turn(int n, int enc, int32_t e)
 static void amb_button(int b)                      /* on release, unless the press was used */
 {
     switch (b) {
-    case B_FX:                                     /* the FX page */
-        amb_page(AP_FX);
+    case B_FX:                                     /* the FX pages: Space; FX again (shown): Color; again: away */
+        amb.welcome_until = 0;
+        if (amb.page == AMB_FX2_PAGE && plat_ms() < amb.touch_until)
+            amb.touch_until = 0;
+        else {
+            amb.page = amb.page == AMB_FX_PAGE && plat_ms() < amb.touch_until ? AMB_FX2_PAGE : AMB_FX_PAGE;
+            amb.touched = -1;
+            amb.touch_until = plat_ms() + 3000u;
+        }
         break;
     case B_SEL:                                    /* the next page, round (as SELECT turned right) */
         amb_page(plat_ms() < amb.touch_until && amb.page < AMB_NP ? amb.page + 1 : amb.page < AMB_NP ? amb.page : 0);
@@ -1823,8 +1845,9 @@ static void amb_midi_in(void)
                     fm_voice_off(AMB_LIVE_ID + i);
             for (i = 0; i < AMB_NLIVE; i++)
                 amb_mi.live[i].on = 0;
-        } else if (st == 0xB0u && n >= 20u && n < 20u + 4u * AMB_NP) {   /* CC 20..47: the pages' knobs in order */
-            int k = amb_knob_at((int)n - 20);
+        } else if (st == 0xB0u && n >= 20u && n < 28u + 4u * AMB_NP) {   /* CC 20..51: the pages' knobs in order,
+                                                                         * then the FX pages' */
+            int k = n < 20u + 4u * AMB_NP ? amb_knob_at((int)n - 20) : amb_knob_at(AMB_FX_PAGE * 4 + (int)n - 20 - 4 * AMB_NP);
             if (k >= 0)
                 amb_mi.cc[k] = (int16_t)v;
         } else if (st == 0xB0u && n == 1u)
@@ -2193,12 +2216,12 @@ static void amb_overlay(int32_t sy, int32_t sh)
         int i;
         cv_round(4, 178, 232, 58, 6, K_PANEL);
         int np = amb_npage(), tw = 235 / np;
-        if (amb.page == AMB_TEMPO_PAGE || amb.page == AMB_SEQ_PAGE) {   /* (EDIT's pages: their own tabs) */
-            int sq = amb.page == AMB_SEQ_PAGE;
+        if (amb.page >= AMB_TEMPO_PAGE) {          /* (EDIT's pages, FX's: their own two tabs) */
+            int fx = amb.page >= AMB_FX_PAGE, sq = amb.page == AMB_SEQ_PAGE || amb.page == AMB_FX2_PAGE;
             cv_round(4, 161, 60, 16, 4, sq ? K_BG : K_PANEL);
-            text_c(34, 162, &FONT_XS, "Tempo", sq ? K_DIM : K_KOTO);
+            text_c(34, 162, &FONT_XS, fx ? "Space" : "Tempo", sq ? K_DIM : K_KOTO);
             cv_round(66, 161, 60, 16, 4, sq ? K_PANEL : K_BG);
-            text_c(96, 162, &FONT_XS, "Chords", sq ? K_KOTO : K_DIM);
+            text_c(96, 162, &FONT_XS, fx ? "Color" : "Chords", sq ? K_KOTO : K_DIM);
             np = 0;
         }
         for (i = 0; i < np; i++) {                   /* the pages' tabs over the bar, the one shown lit */

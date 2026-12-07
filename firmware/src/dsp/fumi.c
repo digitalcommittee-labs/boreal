@@ -324,7 +324,7 @@ static uint32_t tape_rnd = 0x3C6EF372u;
 static float mix[2][BLK];                         /* left, right */
 static float fxb[2][BLK];                         /* a scene's FX bus: the parts sent through its delay and reverb */
 static int fx_on;                                 /* a scene's FX (its own routing), else the instrument's reverb */
-static float fx_rev_wet = 0.8f, fx_dly_wet;
+static float fx_rev_wet = 0.8f, fx_dly_wet, fx_chorus, fx_lofi;
 
 static float frand(void)                          /* -1 .. 1 */
 {
@@ -793,6 +793,7 @@ void fm_init(void)
     plate_init();
     delay_init();
     fx_on = 0;
+    fx_chorus = fx_lofi = 0.0f;
     bed_init();
     tape_target = tape_amt = tape_env = tape_wow = 0.0f;
     tape_lp[0] = tape_lp[1] = tape_hp[0] = tape_hp[1] = 0.0f;
@@ -996,6 +997,47 @@ static void controls_block(void)
 }
 
 static int fx_rev_type, fx_rev_len = 60;
+/* the FX's second page: a chorus (two taps moving 7..17 ms, slow, left and right a quarter apart) and a lo-fi (the
+ * rate held down to ~4 kHz and the bits to six at 100), each mixed in by its amount, on the FX bus before the delay */
+#define CH_N 2048
+static int16_t ch_buf[CH_N] FM_POOL;
+static int ch_w, lf_cnt;
+static float ch_ph, lf_l, lf_r;
+static inline void fx_color(float *l, float *r)
+{
+    if (fx_lofi > 0.001f) {                       /* lo-fi: held, then rounded to fewer bits */
+        int period = 1 + (int)(10.0f * fx_lofi);
+        if (++lf_cnt >= period) {
+            float q = fm_exp2f(15.0f - 9.0f * fx_lofi);
+            lf_cnt = 0;
+            lf_l = fm_floorf(*l * q + 0.5f) / q;
+            lf_r = fm_floorf(*r * q + 0.5f) / q;
+        }
+        *l += fx_lofi * (lf_l - *l);
+        *r += fx_lofi * (lf_r - *r);
+    }
+    if (fx_chorus > 0.001f) {
+        float m = (*l + *r) * 0.5f * 8192.0f, s, c, tl, tr;
+        int k;
+        ch_buf[ch_w] = (int16_t)(m > 32767.0f ? 32767.0f : m < -32767.0f ? -32767.0f : m);
+        ch_ph += 0.45f / FM_SR;
+        if (ch_ph >= 1.0f)
+            ch_ph -= 1.0f;
+        s = fm_sin_turns(ch_ph);
+        c = fm_sin_turns(ch_ph + 0.25f);
+        tl = 529.0f + 220.0f * s;
+        tr = 529.0f + 220.0f * c;
+        k = (int)tl;
+        tl = ((float)ch_buf[(ch_w - k) & (CH_N - 1)] + ((float)ch_buf[(ch_w - k - 1) & (CH_N - 1)] -
+              (float)ch_buf[(ch_w - k) & (CH_N - 1)]) * (tl - (float)k)) * (1.0f / 8192.0f);
+        k = (int)tr;
+        tr = ((float)ch_buf[(ch_w - k) & (CH_N - 1)] + ((float)ch_buf[(ch_w - k - 1) & (CH_N - 1)] -
+              (float)ch_buf[(ch_w - k) & (CH_N - 1)]) * (tr - (float)k)) * (1.0f / 8192.0f);
+        ch_w = (ch_w + 1) & (CH_N - 1);
+        *l = *l * (1.0f - 0.35f * fx_chorus) + tl * 0.75f * fx_chorus;
+        *r = *r * (1.0f - 0.35f * fx_chorus) + tr * 0.75f * fx_chorus;
+    }
+}
 static void fx_cmd(int which, int v)
 {
     switch (which) {
@@ -1003,6 +1045,7 @@ static void fx_cmd(int which, int v)
         fx_on = v != 0;
         if (!fx_on) {
             delay_init();
+            fx_chorus = fx_lofi = 0.0f;
             plate_size((float)par[P_REV_SIZE] * 0.01f);   /* (the instrument's reverb as it was) */
         }
         break;
@@ -1012,6 +1055,8 @@ static void fx_cmd(int which, int v)
     case FX_REV_LEN: fx_rev_len = v; plate_type(fx_rev_type, (float)fx_rev_len * 0.01f); break;
     case FX_DLY_MS: delay_time_ms(v); break;
     case FX_DLY_FB: delay_feedback((float)v * 0.01f); break;
+    case FX_CHORUS: fx_chorus = (float)(v < 0 ? 0 : v > 100 ? 100 : v) * 0.01f; break;
+    case FX_LOFI: fx_lofi = (float)(v < 0 ? 0 : v > 100 ? 100 : v) * 0.01f; break;
     default: break;
     }
 }
@@ -1168,8 +1213,11 @@ static void render_block(int32_t *out, float gain)
         float ml, mr, wl, wr, l, r;
         if (fx_on) {                               /* a scene: its FX bus through the delay, then the reverb (each
                                                     * dry/wet), with the dry rest (the bass, the nature) */
-            float xl = fxb[0][k], xr = fxb[1][k], el, er, dd = 1.0f - 0.45f * fx_dly_wet * fx_dly_wet,
+            float xl, xr, el, er, dd = 1.0f - 0.45f * fx_dly_wet * fx_dly_wet,
                   rd = 1.0f - 0.3f * fx_rev_wet * fx_rev_wet;
+            xl = fxb[0][k];
+            xr = fxb[1][k];
+            fx_color(&xl, &xr);                    /* (lo-fi, chorus; then the delay, into the reverb) */
             delay_tick((xl + xr) * 0.5f, &el, &er);
             xl = xl * dd + el * fx_dly_wet * 0.9f;
             xr = xr * dd + er * fx_dly_wet * 0.9f;

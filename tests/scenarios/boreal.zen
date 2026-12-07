@@ -7,8 +7,8 @@ expect knob1 30
 expect knob9 35
 expect textfit 0
 expect flakes >5
-# seven pages: Main, Mix, Key, Sound, Nature, FX, Elements (as made: Bass 35 Sub, Lake Ice, Cutoff open)
-expect npage 7
+# six pages: Main, Mix, Key, Sound, Nature, Elements (as made: Bass 35 Sub, Lake Ice, Cutoff open)
+expect npage 6
 expect knob3 100
 expect knob7 35
 expect knob20 0
@@ -36,13 +36,15 @@ expect bogusts >0
 # the bass drone: under it all, on the chord's root
 expect basses >0
 expect voice56 >-1
-# the Sound page (FX: the FX page; SELECT back twice): Bass to Growl
-tap FX
-wait 300
-expect page 5
-spin SELECT -1
+# the Sound page (SELECT: the bar shown at the first page, then three on): Bass to Growl
+spin SELECT 1
 wait 250
-spin SELECT -1
+expect page 0
+spin SELECT 1
+wait 250
+spin SELECT 1
+wait 250
+spin SELECT 1
 wait 250
 expect page 3
 spin K3 2
@@ -52,9 +54,7 @@ spin SELECT 1
 wait 250
 spin SELECT 1
 wait 250
-spin SELECT 1
-wait 250
-expect page 6
+expect page 5
 spin K4 1
 expect knob22 1
 expect norests 1
@@ -64,9 +64,9 @@ wav boreal_growl.wav
 wait 40000
 wavstop
 shot boreal_elements.png
-# the Nature page: Fire, louder; the loon, its own volume
-tap FX
-wait 300
+# the Nature page (the bar shown where it was, then one back): Fire, louder; the loon, its own volume
+spin SELECT 1
+wait 250
 spin SELECT -1
 wait 250
 expect page 4
@@ -83,15 +83,7 @@ wait 60000
 wavstop
 expect owls2 >0
 shot boreal_naturepage.png
-# kept across a scene change and back (by scene)
-midi C0 01 00
-wait 2500
-expect scene 1
-midi C0 00 00
-wait 2500
-expect knob20 2
-expect knob24 1
-# CC 20..47: the pages' knobs in order (34 the Sound page's Bass, 36 the Nature page's Nature)
+# CC 20..43: the pages' knobs in order (34 the Sound page's Bass, 36 the Nature page's Nature)
 midi B0 22 00
 midi B0 24 7F
 wait 200
@@ -101,11 +93,9 @@ midi B0 24 30
 wait 200
 expect knob24 2
 # windy: often, strong gusts open the pad's Cutoff (lowered)
-tap FX
-wait 300
 spin SELECT 1
 wait 250
-expect page 6
+expect page 5
 spin K1 60
 spin K2 50
 spin SELECT 1

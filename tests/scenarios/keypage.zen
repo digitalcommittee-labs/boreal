@@ -62,12 +62,6 @@ expect octave 1
 spin K3 -1
 wait 300
 expect octave 0
-# the other scene keeps it
-midi C0 01 00
-wait 2500
-expect scene 1
-expect tonic 2
-expect west 4
 # kept across a power-off
 wait 25000
 reboot
