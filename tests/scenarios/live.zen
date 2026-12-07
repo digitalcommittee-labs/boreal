@@ -62,7 +62,7 @@ expect octave -2
 midi B0 1E 40
 wait 100
 expect octave 0
-# CC 21: the pad's Resonance; CC 20 its Cutoff
+# CC 21: the Bass Cut (the bass's own low pass); CC 20 the pad's Cutoff
 midi B0 15 7F
 wait 100
 expect g0 100

@@ -42,6 +42,7 @@ enum { BO_SKY = 0, BO_GRN = 64, BO_VIO = 80, BO_STW = 88, BO_SHOOT = 94, BO_MTN 
  * (wall, roof, roof snow, chimney, window 2, its glow on the snow 2), flakes 4, sparkles 4, smoke 3, the
  * lights' reflection on the ice 8 */
 
+#define BO_NBASS 7                             /* the Sound page's basses */
 enum { BK_MOOD, BK_ACT, BK_TONE, BK_SPACE, BK_NOTES, BK_DRONE, BK_AIR, BK_BASS, BK_AIRIS, BK_SNOW, BK_ECHO,
        BK_DEPTH, BK_LIGHTS, BK_GUSTS, BK_MELODY, BK_ARC,
        BK_BASST = SC_EXT0, BK_DRONET, BK_RESTS, BK_SND4, BK_NATURE, BK_NATVOL, BK_WILD3, BK_WILD4,
@@ -53,14 +54,15 @@ static const int16_t BO_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default */
                                                                                * Echo, Warmth */
     {0, 100, 1, 55}, {0, 100, 1, 30}, {0, 1, 1, 0}, {0, 100, 1, 50},          /* Lights, Gusts, Phrases, Tide */
     {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (the Key page: the glue's) */
-    {0, 2, 1, 0}, {0, SC_NPADT - 1, 1, 0}, {0, 1, 1, 0}, {0, 0, 0, 0},       /* Sound: Bass Type, Pad (Dark), Rests (On) */
+    {0, BO_NBASS - 1, 1, 0}, {0, SC_NPADT - 1, 1, 0}, {0, 1, 1, 0}, {0, 0, 0, 0},   /* Sound: Bass (Sub), Pad (Dark), Rests (On) */
     {0, 5, 1, 2}, {0, 100, 1, 40}, {0, 0, 0, 0}, {0, 0, 0, 0},                /* Wild: Nature (Lake Ice), Nature Vol */
     {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (no Pad page) */
     {0, SC_NAN - 1, 1, SC_AN_OWL}, {0, 100, 1, 45}, {0, 100, 1, 30}, {0, 0, 0, 0},   /* Fauna: Animals, Animal Vol,
                                                                                * Calls */
 };
-static const uint8_t BO_BASS_SLOT[3] = {ZN_SUB_BASS, ZN_PULSE_BASS, ZN_GROWL_BASS};
-static const char *const BO_BASS_NAME[3] = {"Sub", "Pulse", "Growl"};
+static const uint8_t BO_BASS_SLOT[BO_NBASS] = {ZN_SUB_BASS, ZN_REESE_BASS, ZN_SAW_BASS, ZN_SQUARE_BASS, ZN_FUZZ_BASS,
+                                               ZN_ORGAN_BASS, ZN_RUMBLE_BASS};
+static const char *const BO_BASS_NAME[BO_NBASS] = {"Sub", "Reese", "Saw", "Square", "Fuzz", "Organ", "Rumble"};
 #define BO_NNAT 6
 static const int8_t BO_NAT_STYLE[BO_NNAT] = {-1, FM_WATER_FIRE, FM_WATER_ICE, FM_WATER_BROOK, FM_WATER_TRICKLE, FM_WATER_DEEP};
 static const char *const BO_NAT_NAME[BO_NNAT] = {"Off", "Fire", "Lake Ice", "Brook", "Trickle", "Deep"};
@@ -772,7 +774,7 @@ SC_SMALL static void bo_enter(uint32_t seed, int16_t *kv)
     fm_part_patch(1, BO_TONE_SLOT[kv[BK_TONE] % BO_NTONE]);
     fm_part_patch(2, SC_PAD_SLOT[kv[BK_DRONET] % SC_NPADT]);   /* the drone */
     fm_part_patch(3, ZN_FURIN);                       /* a shooting star's chime */
-    fm_part_patch(7, BO_BASS_SLOT[kv[BK_BASST] % 3]);   /* the bass drone */
+    fm_part_patch(7, BO_BASS_SLOT[kv[BK_BASST] % BO_NBASS]);   /* the bass drone */
     fm_part_release(7, 7000);
     fm_part_keep(7, 1);
     fm_part_cutoff(2, kv[BK_SPACE]);                  /* the drone's Cutoff */
@@ -1003,7 +1005,7 @@ SC_SMALL static void bo_knob(int i, int32_t e)
     if (i == BK_BASST || i == BK_DRONET || i == BK_NATURE || i == BK_ANIMAL) {   /* (lists: round) */
         sc_knob_wrap(&bo.kv[i], e, BO_KNOB[i][0], BO_KNOB[i][1]);
         if (i == BK_BASST) {
-            fm_part_patch(7, BO_BASS_SLOT[bo.kv[i] % 3]);
+            fm_part_patch(7, BO_BASS_SLOT[bo.kv[i] % BO_NBASS]);
             bo.bass.cents = 1e9f;                 /* (the new sound: the note again) */
         } else if (i == BK_DRONET)
             fm_part_patch(2, SC_PAD_SLOT[bo.kv[i] % SC_NPADT]);
@@ -1053,7 +1055,7 @@ SC_SMALL static void bo_knob_text(int i, char *name, char *val)
     case BK_TONE: copy_str(val, BO_TONE_NAME[bo.kv[BK_TONE] % BO_NTONE], 11); break;
     case BK_AIRIS: copy_str(val, AIR[bo.kv[BK_AIRIS] & 3], 11); break;
     case BK_MELODY: copy_str(val, bo.kv[BK_MELODY] ? "Loops" : "Free", 11); break;
-    case BK_BASST: copy_str(val, BO_BASS_NAME[bo.kv[i] % 3], 11); break;
+    case BK_BASST: copy_str(val, BO_BASS_NAME[bo.kv[i] % BO_NBASS], 11); break;
     case BK_DRONET: copy_str(val, SC_PAD_NAME[bo.kv[i] % SC_NPADT], 11); break;
     case BK_NATURE: copy_str(val, BO_NAT_NAME[bo.kv[i] % BO_NNAT], 11); break;
     case BK_BASS: if (!bo.kv[i]) { copy_str(val, "Off", 11); break; } itoa_u((uint32_t)bo.kv[i], val); break;

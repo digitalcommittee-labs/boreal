@@ -980,14 +980,14 @@ static void amb_key_text(int j, char *n, char *v)
         copy_str(v, AMB_OCT_NAME[amb_key_val(2)], 11);
 }
 
-/* the settings every scene shares (PROJ_G): the Main page's Resonance and its two wets, the FX page, the Elements
+/* the settings every scene shares (PROJ_G): the Main page's Bass Cut and its two wets, the FX page, the Elements
  * page's wind. Each 0..100, or a list */
 static const char *const AMB_REV_NAME[6] = {"Plate", "Room", "Hall", "Cathedral", "Shimmer", "Dark"};
 static const char *const AMB_DLY_NAME[8] = {"1/16", "1/8 T", "1/8", "1/8 Dot", "1/4 T", "1/4", "1/4 Dot", "1/2"};
 static const float AMB_DLY_BEATS[8] = {0.25f, 1.0f / 3.0f, 0.5f, 0.75f, 2.0f / 3.0f, 1.0f, 1.5f, 2.0f};
 static const uint8_t AMB_G_LIST[16] = {0, 0, 0, 6, 0, 8, 0, 0, 0, 5};   /* (a list's length; 0: 0..100) */
-static const uint8_t AMB_G_DEF[16] = {0, 80, 25, 0, 60, 3, 40, 40, 50, 2, 0, 0, 10, 0};
-static const char *const AMB_G_NAMES[G_NG] = {"Resonance", "Reverb", "Delay", "Reverb", "Length", "Time", "Feedback",
+static const uint8_t AMB_G_DEF[16] = {100, 80, 25, 0, 60, 3, 40, 40, 50, 2, 0, 0, 10, 0};
+static const char *const AMB_G_NAMES[G_NG] = {"Bass Cut", "Reverb", "Delay", "Reverb", "Length", "Time", "Feedback",
                                               "Wind", "Gusts", "Octave", "Chorus", "Tape", "Warmth", "Lo-Fi"};
 static int amb_dly_ms;
 static void amb_g_defaults(void)                   /* (their first values, once) */
@@ -1004,18 +1004,22 @@ static void amb_g_defaults(void)                   /* (their first values, once)
             PROJ_G(G_WARMTH) = AMB_G_DEF[G_WARMTH];
             PROJ_G(14) = 1;
         }
+        if (PROJ_G(14) != 2) {                     /* (saved with a Resonance where Bass Cut is: open) */
+            PROJ_G(G_BASSCUT) = 100;
+            PROJ_G(14) = 2;
+        }
         return;
     }
     for (i = 0; i < 15; i++)
         PROJ_G(i) = AMB_G_DEF[i];
     PROJ_G(G_MAGIC) = G_MAGIC_V;
-    PROJ_G(14) = 1;                                /* (the second FX page's settings given theirs too) */
+    PROJ_G(14) = 2;                                /* (the settings added since given theirs too) */
 }
 static void amb_g_send(int i)                      /* one to the sound */
 {
     int v = PROJ_G(i);
     switch (i) {
-    case G_RESO: fm_part_reso(2, v); break;
+    case G_BASSCUT: fm_part_cutoff(7, v); break;   /* (the bass's own low pass: 100 open) */
     case G_REVWET: fm_fx(FX_REV_WET, v); break;
     case G_DLYWET: fm_fx(FX_DLY_WET, v); break;
     case G_REVTYPE: fm_fx(FX_REV_TYPE, v); break;
@@ -1215,6 +1219,10 @@ static void amb_enter(void)
     fm_fx(FX_ON, 1);                               /* (the scenes' own FX: the pad and the notes through the delay and
                                                     * the reverb, the bass and the nature dry) */
     fm_part_send(7, 0);
+    fm_part_reso(2, 0);
+    fm_part_hp(1, 400);                            /* (the notes, the pad, the chimes: their lows left to the bass) */
+    fm_part_hp(2, 400);
+    fm_part_hp(3, 400);
     {
         int g;
         for (g = 0; g < G_NG; g++)
@@ -1264,6 +1272,10 @@ static void amb_leave(void)
     fm_fx(FX_ON, 0);                               /* (the instrument's own reverb again) */
     fm_part_send(7, 1);
     fm_part_reso(2, 0);
+    fm_part_cutoff(7, 100);
+    fm_part_hp(1, 0);
+    fm_part_hp(2, 0);
+    fm_part_hp(3, 0);
     fm_set(P_REVERB, proj.par[P_REVERB]);
     if (amb.sc)
         amb.sc->leave();
@@ -1480,7 +1492,8 @@ static const char *const AMB_PN_SHORT[AMB_NP] = {"Main", "Mix", "Key", "Snd", "N
 static const int8_t AMB_FXK[2][4] = {{SC_G0 + G_REVTYPE, SC_G0 + G_REVLEN, SC_G0 + G_DLYTIME, SC_G0 + G_DLYFB},
                                      {SC_G0 + G_CHORUS, SC_G0 + G_TAPE, SC_G0 + G_WARMTH, SC_G0 + G_LOFI}};
 static const int8_t AMB_PK[AMB_NP][4] = {
-    {3, SC_G0 + G_RESO, SC_G0 + G_REVWET, SC_G0 + G_DLYWET},          /* Main: Cutoff, Resonance, Reverb, Delay */
+    {3, SC_G0 + G_BASSCUT, SC_G0 + G_REVWET, SC_G0 + G_DLYWET},       /* Main: Cutoff (the pad's), Bass Cut, Reverb,
+                                                                       * Delay */
     {4, 5, 7, 6},                                                     /* Mix: Note, Pad, Bass, Texture */
     {SC_KEY0, SC_KEY0 + 1, SC_KEY0 + 2, -1},                          /* Key: Key, Range, Octave */
     {2, 21, 20, 8},                                                   /* Sound: Note, Pad, Bass, Texture */

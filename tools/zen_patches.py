@@ -386,6 +386,131 @@ PATCHES = [
         op(r=(28, 40, 99, 30), l=(99, 94, 94, 0), ol=78, fc=2, det=5, ams=3),       # OP5 carrier: the octave
         op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),                               # OP6: off
     ], fb=0, oks=0, lfs=52, lfd=0, lpmd=0, lamd=70, lks=0, lfw=4, lpms=0, trnsp=24)),
+    # ---- the ambient pads (the second set): slow, soft, each its own colour
+    # Warm: an analogue string-machine pad: two soft saws a few cents apart (gentle modulators, a little feedback)
+    # and the octave under; a slow rise, a slow fade.
+    ("WARM", voice("Warm", 5, [
+        op(r=(22, 20, 99, 22), l=(99, 96, 96, 0), ol=88),                           # OP1 carrier
+        op(r=(20, 20, 99, 22), l=(99, 90, 90, 0), ol=68, fc=1),                     # OP2: a soft saw
+        op(r=(22, 20, 99, 22), l=(99, 96, 96, 0), ol=86, det=11),                   # OP3 carrier, a few cents up
+        op(r=(20, 20, 99, 22), l=(99, 88, 88, 0), ol=64, fc=1),                     # OP4: its saw
+        op(r=(20, 20, 99, 22), l=(99, 94, 94, 0), ol=76, fc=0, det=3),              # OP5 carrier: the octave under
+        op(r=(20, 20, 99, 22), l=(99, 86, 86, 0), ol=56, fc=1),                     # OP6: a breath of saw (feedback)
+    ], fb=4, oks=0, lfs=20, lfd=20, lpmd=4, lamd=0, lks=0, lfw=4, lpms=2, trnsp=24)),
+    # Sweep: a pad whose brightness opens and closes by itself, slowly (the modulators swept by the LFO, about every
+    # 6 s), the loudness steady.
+    ("SWEEP", voice("Sweep", 5, [
+        op(r=(24, 20, 99, 24), l=(99, 96, 96, 0), ol=88),                           # OP1 carrier
+        op(r=(22, 20, 99, 24), l=(99, 92, 92, 0), ol=80, fc=1, ams=3),              # OP2: swept
+        op(r=(24, 20, 99, 24), l=(99, 96, 96, 0), ol=84, det=10),                   # OP3 carrier
+        op(r=(22, 20, 99, 24), l=(99, 90, 90, 0), ol=76, fc=2, ams=3),              # OP4: swept, an octave up
+        op(r=(22, 20, 99, 24), l=(99, 94, 94, 0), ol=74, fc=2, det=4),              # OP5 carrier: the octave
+        op(r=(22, 20, 99, 24), l=(99, 88, 88, 0), ol=62, fc=1, ams=3),              # OP6: swept
+    ], fb=2, oks=0, lfs=4, lfd=0, lpmd=0, lamd=55, lks=0, lfw=0, lpms=0, trnsp=24)),
+    # Bowl: a singing bowl held: pure partials off the harmonic series (1, 2.71, 5.2), two beating at the bottom;
+    # slow to rise, a slow sway.
+    ("BOWL", voice("Bowl", 32, [
+        op(r=(18, 20, 99, 20), l=(99, 96, 96, 0), ol=92, ams=1),                    # 1
+        op(r=(16, 20, 99, 20), l=(99, 92, 92, 0), ol=80, fc=2, ff=71, det=9),       # 2.71
+        op(r=(14, 20, 99, 20), l=(99, 88, 88, 0), ol=68, fc=5, ff=20),              # 5.2
+        op(r=(12, 20, 99, 20), l=(99, 84, 84, 0), ol=56, fc=8, ff=50, ams=2),       # 8.5: a glint
+        op(r=(18, 20, 99, 20), l=(99, 96, 96, 0), ol=86, det=11, ams=1),            # 1, a few cents up: the beat
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+    ], fb=0, oks=0, lfs=12, lfd=0, lpmd=0, lamd=14, lks=0, lfw=4, lpms=0, trnsp=24)),
+    # Vapor: an airy, breathy pad: a soft tone with a noisy breath on top (a modulator high and fed back on itself).
+    ("VAPOR", voice("Vapor", 5, [
+        op(r=(22, 20, 99, 24), l=(99, 96, 96, 0), ol=90),                           # OP1 carrier: the tone
+        op(r=(20, 20, 99, 24), l=(99, 84, 84, 0), ol=52, fc=1),                     # OP2: soft
+        op(r=(22, 20, 99, 24), l=(99, 94, 94, 0), ol=82, fc=2, det=10),             # OP3 carrier: the octave
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+        op(r=(20, 20, 99, 24), l=(99, 92, 92, 0), ol=74, fc=1),                     # OP5 carrier: the breath
+        op(r=(18, 20, 99, 24), l=(99, 90, 90, 0), ol=78, fc=9),                     # OP6: high and fed back: noise
+    ], fb=7, oks=0, lfs=16, lfd=0, lpmd=3, lamd=8, lks=0, lfw=4, lpms=2, trnsp=24)),
+    # Celeste: high and shining: the note, its octave and its twelfth, glassy modulators barely there; a slow rise
+    # and a light vibrato.
+    ("CELESTE", voice("Celeste", 5, [
+        op(r=(20, 20, 99, 22), l=(99, 95, 95, 0), ol=84),                           # OP1 carrier: the note
+        op(r=(18, 20, 99, 22), l=(99, 86, 86, 0), ol=50, fc=4),                     # OP2: glass
+        op(r=(20, 20, 99, 22), l=(99, 95, 95, 0), ol=84, fc=2, det=11),             # OP3 carrier: the octave
+        op(r=(18, 20, 99, 22), l=(99, 84, 84, 0), ol=46, fc=6),                     # OP4: higher glass
+        op(r=(20, 20, 99, 22), l=(99, 92, 92, 0), ol=78, fc=3, det=4),              # OP5 carrier: the twelfth
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+    ], fb=0, oks=0, lfs=50, lfd=30, lpmd=5, lamd=0, lks=0, lfw=4, lpms=3, trnsp=24)),
+    # Bowed: a cello section held: bowed saws (full modulators), its vibrato coming in after a moment.
+    ("BOWED", voice("Bowed", 5, [
+        op(r=(26, 20, 99, 26), l=(99, 96, 96, 0), ol=88),                           # OP1 carrier
+        op(r=(24, 20, 99, 26), l=(99, 92, 92, 0), ol=82, fc=1),                     # OP2: the bow
+        op(r=(26, 20, 99, 26), l=(99, 96, 96, 0), ol=84, det=4),                    # OP3 carrier, a few cents down
+        op(r=(24, 20, 99, 26), l=(99, 90, 90, 0), ol=80, fc=1),                     # OP4: its bow
+        op(r=(26, 20, 99, 26), l=(99, 94, 94, 0), ol=74, fc=0, det=10),             # OP5 carrier: the octave under
+        op(r=(24, 20, 99, 26), l=(99, 88, 88, 0), ol=70, fc=1),                     # OP6: rosin (feedback)
+    ], fb=5, oks=0, lfs=34, lfd=50, lpmd=7, lamd=0, lks=0, lfw=4, lpms=3, trnsp=24)),
+    # Ether: pure sines only, three a few cents apart (a slow shimmer of beats), the octave over and under soft;
+    # the slowest rise.
+    ("ETHER", voice("Ether", 32, [
+        op(r=(16, 20, 99, 20), l=(99, 97, 97, 0), ol=90),                           # the note
+        op(r=(16, 20, 99, 20), l=(99, 97, 97, 0), ol=88, det=3),                    # a few cents down
+        op(r=(16, 20, 99, 20), l=(99, 97, 97, 0), ol=88, det=11),                   # a few cents up
+        op(r=(14, 20, 99, 20), l=(99, 92, 92, 0), ol=74, fc=2, det=9),              # the octave
+        op(r=(16, 20, 99, 20), l=(99, 94, 94, 0), ol=72, fc=0),                     # the octave under
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+    ], fb=0, oks=0, lfs=10, lfd=0, lpmd=0, lamd=0, lks=0, lfw=4, lpms=0, trnsp=24)),
+    # ---- the basses (the second set): the sub's depth with a texture over it, for a speaker that hears the
+    # partials, not the 40..70 Hz
+    # Reese: two saws a hair apart, beating slowly against each other (the drum-and-bass bass), the sub under.
+    ("REESE_BASS", voice("Reese", 5, [
+        op(r=(30, 20, 99, 24), l=(99, 97, 97, 0), ol=92),                           # OP1 carrier
+        op(r=(30, 20, 99, 24), l=(99, 92, 92, 0), ol=82, fc=1),                     # OP2: a saw
+        op(r=(30, 20, 99, 24), l=(99, 97, 97, 0), ol=92, det=14),                   # OP3 carrier, apart
+        op(r=(30, 20, 99, 24), l=(99, 92, 92, 0), ol=82, fc=1),                     # OP4: its saw
+        op(r=(30, 20, 99, 24), l=(99, 96, 96, 0), ol=90),                           # OP5 carrier: the sub
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+    ], fb=0, oks=0, lfs=6, lfd=0, lpmd=3, lamd=0, lks=0, lfw=4, lpms=2, trnsp=24)),
+    # Saw: one bright saw (an operator fed back on itself, fully), the sub under it.
+    ("SAW_BASS", voice("Saw Bass", 5, [
+        op(r=(30, 20, 99, 24), l=(99, 97, 97, 0), ol=94),                           # OP1 carrier: the sub
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+        op(r=(30, 20, 99, 24), l=(99, 96, 96, 0), ol=88),                           # OP5 carrier: the saw
+        op(r=(30, 20, 99, 24), l=(99, 94, 94, 0), ol=84, fc=1),                     # OP6: fed back: the saw's teeth
+    ], fb=7, oks=0, lfs=6, lfd=0, lpmd=0, lamd=0, lks=0, lfw=4, lpms=0, trnsp=24)),
+    # Square: hollow, odd partials only (each modulator at twice its carrier), two a hair apart.
+    ("SQUARE_BASS", voice("Square Bs", 5, [
+        op(r=(30, 20, 99, 24), l=(99, 97, 97, 0), ol=94),                           # OP1 carrier
+        op(r=(30, 20, 99, 24), l=(99, 92, 92, 0), ol=84, fc=2),                     # OP2: odd partials
+        op(r=(30, 20, 99, 24), l=(99, 97, 97, 0), ol=86, det=12),                   # OP3 carrier, apart
+        op(r=(30, 20, 99, 24), l=(99, 90, 90, 0), ol=80, fc=2),                     # OP4: odd partials
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+    ], fb=0, oks=0, lfs=6, lfd=0, lpmd=0, lamd=0, lks=0, lfw=4, lpms=0, trnsp=24)),
+    # Fuzz: overdriven: the modulators far over a clean tone's (a gritty buzz of partials), the sub under.
+    ("FUZZ_BASS", voice("Fuzz Bass", 5, [
+        op(r=(30, 20, 99, 24), l=(99, 97, 97, 0), ol=90),                           # OP1 carrier
+        op(r=(30, 20, 99, 24), l=(99, 96, 96, 0), ol=96, fc=1),                     # OP2: driven hard
+        op(r=(30, 20, 99, 24), l=(99, 96, 96, 0), ol=84, det=11),                   # OP3 carrier
+        op(r=(30, 20, 99, 24), l=(99, 94, 94, 0), ol=92, fc=3),                     # OP4: a third partial, hard
+        op(r=(30, 20, 99, 24), l=(99, 97, 97, 0), ol=92),                           # OP5 carrier: the sub
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+    ], fb=0, oks=0, lfs=6, lfd=0, lpmd=0, lamd=0, lks=0, lfw=4, lpms=0, trnsp=24)),
+    # Organ: a pipe organ's pedal: 16', 8', 5 1/3' and 4' (four sines at once), a slow swell.
+    ("ORGAN_BASS", voice("Organ Bs", 32, [
+        op(r=(26, 20, 99, 24), l=(99, 98, 98, 0), ol=94),                           # 16'
+        op(r=(26, 20, 99, 24), l=(99, 98, 98, 0), ol=84, fc=2),                     # 8'
+        op(r=(26, 20, 99, 24), l=(99, 98, 98, 0), ol=74, fc=3),                     # 5 1/3'
+        op(r=(26, 20, 99, 24), l=(99, 98, 98, 0), ol=64, fc=4),                     # 4'
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+    ], fb=0, oks=0, lfs=6, lfd=0, lpmd=0, lamd=0, lks=0, lfw=4, lpms=0, trnsp=24)),
+    # Rumble: the sub with a low growl of noise over it (a high modulator fed back on itself), slowly breathing.
+    ("RUMBLE_BASS", voice("Rumble", 5, [
+        op(r=(28, 20, 99, 24), l=(99, 97, 97, 0), ol=96, ams=1),                    # OP1 carrier: the sub
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+        op(r=(28, 20, 99, 24), l=(99, 94, 94, 0), ol=70, fc=2, det=10),             # OP3 carrier: the 2nd partial
+        op(r=(99, 99, 99, 99), l=(0, 0, 0, 0), ol=0),
+        op(r=(28, 20, 99, 24), l=(99, 94, 94, 0), ol=80, ams=2),                    # OP5 carrier: the growl
+        op(r=(26, 20, 99, 24), l=(99, 92, 92, 0), ol=72, fc=11),                    # OP6: high, fed back: noise
+    ], fb=7, oks=0, lfs=8, lfd=0, lpmd=0, lamd=20, lks=0, lfw=4, lpms=0, trnsp=24)),
     # (Hotaru's Frog and Owl patches went: recordings call now; the shakuhachi the owl
     # replaced had fixed-frequency operators, "Stranger Things creepy")
     # (the earlier Whistle for the bush warbler went: a recording sings now)
@@ -394,7 +519,8 @@ PATCHES = [
 
 # the Pad types side by side (a held chord, the Cutoff open): their loudness evened out, the carriers' output levels
 # moved by so many steps (~0.75 dB each), the patches above as they were voiced
-PAD_GAIN = {"SOFT_PAD": 6, "AURORA": -4, "ABYSS": 8, "ORGAN": -8, "TAPE": -4, "HOLLOW": 5, "TREMOLO": 4}
+PAD_GAIN = {"SOFT_PAD": 6, "AURORA": -4, "ABYSS": 8, "ORGAN": -8, "TAPE": -4, "HOLLOW": 5, "TREMOLO": 4,
+            "STRINGS": 5, "WARM": 4, "BRASS": -4}
 CARRIERS = {5: (1, 3, 5), 22: (1, 3, 4, 5), 32: (1, 2, 3, 4, 5, 6)}
 for _key, _v in PATCHES:
     if _key in PAD_GAIN:

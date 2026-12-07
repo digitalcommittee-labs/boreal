@@ -58,7 +58,7 @@ typedef struct {
 /* the settings every scene shares (the Main, FX, Elements and Key pages' own): in mk[3][4] (no scene's), G_MAGIC set
  * once they were given their first values (ui.c amb_g_defaults) */
 #define PROJ_G(i) (proj.mk[3][4][(i)])
-enum { G_RESO, G_REVWET, G_DLYWET, G_REVTYPE, G_REVLEN, G_DLYTIME, G_DLYFB, G_WINDRATE, G_WINDFORCE, G_OCTAVE,
+enum { G_BASSCUT, G_REVWET, G_DLYWET, G_REVTYPE, G_REVLEN, G_DLYTIME, G_DLYFB, G_WINDRATE, G_WINDFORCE, G_OCTAVE,
        G_CHORUS, G_TAPE, G_WARMTH, G_LOFI, G_NG, G_MAGIC = 15 };
 #define G_MAGIC_V 0xA5u
 #define proj_octave() ((int)(PROJ_G(G_OCTAVE) <= 4u ? PROJ_G(G_OCTAVE) : 2u) - 2)   /* -2 .. +2 */

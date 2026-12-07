@@ -101,7 +101,7 @@ typedef struct {
     float f;
     uint8_t part, vel, pan, what;                 /* C_VOICE: part, velocity, pan; C_PART: what (PART_*) */
 } cmd_t;
-enum { PART_PATCH, PART_RELEASE, PART_LEVEL, PART_KEEP, PART_CUTOFF, PART_RESO, PART_SEND };
+enum { PART_PATCH, PART_RELEASE, PART_LEVEL, PART_KEEP, PART_CUTOFF, PART_RESO, PART_SEND, PART_HP };
 #define QN 128u
 static cmd_t q[QN];
 static volatile uint32_t q_w, q_r;
@@ -158,6 +158,7 @@ void fm_part_keep(int part, int on) { post_part(part, PART_KEEP, on); }
 void fm_part_cutoff(int part, int pct) { post_part(part, PART_CUTOFF, pct); }
 void fm_part_reso(int part, int pct) { post_part(part, PART_RESO, pct); }
 void fm_part_send(int part, int on) { post_part(part, PART_SEND, on); }
+void fm_part_hp(int part, int hz) { post_part(part, PART_HP, hz); }
 void fm_fx(int which, int v) { post(C_FX, which, v, 0.0f); }
 void (*fm_voice_tap)(int id, int part, float cents, int vel, int dur_ms);
 void (*fm_voice_off_tap)(int id);
@@ -269,6 +270,8 @@ typedef struct {
     float f_tgt, f_cur, res, a1, a2, a3;          /* that low pass (a state-variable filter): its cutoff (Hz) aimed at,
                                                    * where it glides now, its resonance (0..1), coefficients */
     uint8_t send;                                 /* a scene's: through its FX (delay, reverb), else dry (the bass) */
+    float hp;                                     /* its high pass (two poles), the coefficient: 0 none (a scene's notes
+                                                   * and pad: their lows left to the bass) */
 } part_t;
 static part_t parts[FM_NPART];
 #define patch (parts[0].pat)                     /* the instrument's patch (P_VOICE) */
@@ -285,6 +288,7 @@ typedef struct {
     float g, dc, lvl;                             /* last block's gain (ramps), DC blocker, level for the lights */
     float lp1, lp2;                               /* its part's low pass, its own state */
     float last_l, last_r;                         /* its last sample out (a steal hands it to the tail) */
+    float hp1, hp2;                               /* its part's high pass, its own state */
     uint8_t down, live, vel;
     uint8_t part;                                 /* whose patch (part_t) */
     float pl, pr;                                 /* pan gains (1, 1 = center, as the instrument always is) */
@@ -455,7 +459,7 @@ static void pluck_part(int i, int id, float cents, float next_up, int fresh, int
     v->down = 1;
     v->live = 1;
     if (fresh)
-        v->lp1 = v->lp2 = 0.0f;                    /* (the cutoff's state: a sounding voice's kept, no jump) */
+        v->lp1 = v->lp2 = v->hp1 = v->hp2 = 0.0f;                    /* (the cutoff's state: a sounding voice's kept, no jump) */
     v->vel = (uint8_t)vel;
     v->part = (uint8_t)part;
     v->pl = v->pr = 1.0f;
@@ -724,6 +728,7 @@ static void part_cmd(int part, int what, int v)
     }
     case PART_RESO: pt->res = (float)(v < 0 ? 0 : v > 100 ? 100 : v) * 0.01f; break;
     case PART_SEND: pt->send = (uint8_t)(v != 0); break;
+    case PART_HP: pt->hp = v <= 0 ? 0.0f : 1.0f - fm_expf(-6.2831853f * (float)(v > 4000 ? 4000 : v) / FM_SR); break;
     default: break;
     }
 }
@@ -834,6 +839,7 @@ void fm_init(void)
         parts[i].f_tgt = parts[i].f_cur = 5000.0f;
         parts[i].res = 0.0f;
         parts[i].send = 1;
+        parts[i].hp = 0.0f;
         parts[i].keep = 0;
         part_cmd(i, PART_PATCH, 0);
         part_cmd(i, PART_RELEASE, 2000);
@@ -1150,6 +1156,12 @@ static void render_voices(void)
                 v->lp1 = fm_flush(2.0f * v1 - v->lp1);
                 v->lp2 = fm_flush(2.0f * v2 - v->lp2);
                 y = v2;
+            }
+            if (pt->hp > 0.0f) {                   /* (its part's high pass: two one-pole lows taken away) */
+                v->hp1 += pt->hp * (y - v->hp1);
+                y -= v->hp1;
+                v->hp2 += pt->hp * (y - v->hp2);
+                y -= v->hp2;
             }
             y *= g;
             dl[k] += y * pl;
