@@ -981,6 +981,12 @@ static void amb_tempo_turn(int j, int32_t e)
  * one, 1..8, shown), Root (Off: the chords end before this one; C..B), Type, Length (1..64 bars) */
 #define AMB_SEQ_PAGE (SC_NPAGE + 1)
 static const char *const AMB_SEQ_ROOT[13] = {"Off", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+/* Root: Off, then C2 .. B5 in a row (as on a keyboard): the list's place from the step's note and octave, and back */
+static int amb_seq_root_at(const uint8_t *st)
+{
+    int nt = (int)(st[0] & 15u), oc = 2 + (int)(((st[0] >> 4) + 1u) & 3u);
+    return nt < 1 || nt > 12 ? 0 : (oc - 2) * 12 + nt;
+}
 static const char *const AMB_SEQ_KIND[5] = {"Maj Triad", "Min Triad", "Maj 7", "Min 7", "Fifth"};
 static uint8_t amb_seq_sel;
 static void amb_seq_turn(int j, int32_t e)
@@ -992,8 +998,8 @@ static void amb_seq_turn(int j, int32_t e)
         return;
     }
     if (j == 1) {
-        w = ((int)(st[0] <= 12u ? st[0] : 0) + (int)e % 13 + 13) % 13;
-        st[0] = (uint8_t)w;
+        w = (amb_seq_root_at(st) + (int)e % 49 + 49) % 49;
+        st[0] = (uint8_t)(w ? (unsigned)((w - 1) % 12 + 1) | (unsigned)((((w - 1) / 12 + 2) - 3) & 3) << 4 : 0u);
     } else if (j == 2) {
         w = ((int)((st[1] & 7u) % 5u) + (int)e % 5 + 5) % 5;
         st[1] = (uint8_t)((st[1] & ~7u) | (unsigned)w);
@@ -1023,9 +1029,16 @@ static void amb_seq_text(int j, char *n, char *v)
             }
         } else
             copy_str(v + l, " off", 5);
-    } else if (j == 1)
-        copy_str(v, AMB_SEQ_ROOT[st[0] <= 12u ? st[0] : 0], 11);
-    else if (j == 2)
+    } else if (j == 1) {
+        int w = amb_seq_root_at(st), l = 0;
+        copy_str(v, AMB_SEQ_ROOT[w ? (w - 1) % 12 + 1 : 0], 11);
+        if (w) {                                   /* ("A3") */
+            while (v[l])
+                l++;
+            v[l] = (char)('0' + (w - 1) / 12 + 2);
+            v[l + 1] = 0;
+        }
+    } else if (j == 2)
         copy_str(v, AMB_SEQ_KIND[(st[1] & 7u) % 5u], 11);
     else {
         int b = CD_SEQ_BARS[((uint32_t)(st[1] >> 3) + 3u) % 12u], l;
@@ -1380,7 +1393,7 @@ static void amb_turn(int n, int enc, int32_t e)
     if (n >= SC_KEY0 && n < SC_EXT0)
         amb_key_turn(n - SC_NUSED, e);             /* (the Key page: lists, one a detent, round) */
     else if (n >= SC_SEQ0)                         /* (the Chords page: lists, one a detent, round) */
-        amb_seq_turn(n - SC_SEQ0, e);
+        amb_seq_turn(n - SC_SEQ0, n == SC_SEQ0 + 1 && enc >= 0 ? accel(enc, e, 48) : e);   /* (Root: with the speed-up) */
     else if (n >= SC_TEMPO0)                       /* (the Tempo page: the tempo with the speed-up, lists round) */
         amb_tempo_turn(n - SC_TEMPO0, n == SC_TEMPO0 && enc >= 0 ? accel(enc, e, 100) : e);
     else if (n >= SC_EXT0) {                       /* the extra pages: the scene's, kept by scene (not by mood) */

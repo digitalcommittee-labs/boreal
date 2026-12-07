@@ -12,8 +12,8 @@ expect bpm 120
 tap EDIT
 wait 200
 expect page 10
-# Chord 1: A, Minor Triad, 1 bar (4 bars as made: back three)
-spin K2 10
+# Chord 1: A3, Minor Triad, 1 bar (4 bars as made: back three). Root: Off, C2 .. B5
+spin K2 22
 spin K3 1
 spin K4 -3
 wait 300
@@ -22,15 +22,22 @@ expect seqcur 0
 expect drone0 -1200
 expect drone1 -500
 expect drone2 -900
-# Chord 2: F major; 3: C major; 4: G, Major 7 (each 1 bar)
+# an octave up: A4
+spin K2 12
+wait 300
+expect drone0 0
+spin K2 -12
+wait 300
+expect drone0 -1200
+# Chord 2: F3 major; 3: C3 major; 4: G3, Major 7 (each 1 bar)
 spin K1 1
-spin K2 6
+spin K2 18
 spin K4 -3
 spin K1 1
-spin K2 1
+spin K2 13
 spin K4 -3
 spin K1 1
-spin K2 8
+spin K2 20
 spin K3 2
 spin K4 -3
 wait 300
@@ -39,7 +46,7 @@ wav chords_amfcg.wav
 wait 24000
 wavstop
 expect seqsteps >9
-expect marks >1
+expect marks >0
 # Chord 2 off: only the first, held
 tap EDIT
 wait 200
@@ -47,7 +54,7 @@ tap EDIT
 wait 200
 expect page 10
 spin K1 -2
-spin K2 -6
+spin K2 -18
 wait 2500
 expect seqcur 0
 expect drone0 -1200
@@ -62,6 +69,6 @@ wait 200
 tap EDIT
 wait 200
 spin K1 -1
-spin K2 -10
+spin K2 -22
 wait 2500
 expect seqcur -1

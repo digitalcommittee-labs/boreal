@@ -44,8 +44,9 @@ typedef struct {
     uint8_t tempo, sync, chord_bars, phrase;   /* the Tempo page (EDIT): BPM (0: 80), the notes' grid (0 off), how
                                           * often the chords change (0 free), the phrase's bars (0 off). After ext:
                                           * older projects load these as made */
-    uint8_t seq[8][2];                   /* the Chords page (EDIT twice): the drone's own chords, in turn. [0] the
-                                          * root + 1 (1..12 C..B; 0 Off: the chords end before it), [1] its kind
+    uint8_t seq[8][2];                   /* the Chords page (EDIT twice): the pad's own chords, in turn. [0] bits
+                                          * 0..3 the root + 1 (1..12 C..B; 0 Off: the chords end before it), bits
+                                          * 4..5 its octave (0..3: 3, 4, 5, 2, so 0 is octave 3), [1] its kind
                                           * (bits 0..2: Maj Triad, Min Triad, Maj 7, Min 7, Fifth) and its length
                                           * (bits 3..7: an index, turned round so 0 is 4 bars). After the Tempo page's:
                                           * older projects load none (the drone as before) */

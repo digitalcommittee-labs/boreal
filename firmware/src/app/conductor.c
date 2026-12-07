@@ -218,21 +218,17 @@ static const int16_t CD_SEQ_IV[5][4] = {{0, 400, 700, -1}, {0, 300, 700, -1}, {0
 static int cd_seq_n(void)
 {
     int n = 0;
-    while (n < 8 && proj.seq[n][0] >= 1u && proj.seq[n][0] <= 12u)
+    while (n < 8 && (proj.seq[n][0] & 15u) >= 1u && (proj.seq[n][0] & 15u) <= 12u)
         n++;
     return n;
 }
 static int cd_seq_kind(int i) { return (int)((proj.seq[i][1] & 7u) % 5u); }
 static int cd_seq_bars(int i) { return CD_SEQ_BARS[((uint32_t)(proj.seq[i][1] >> 3) + 3u) % 12u]; }
 static int cd_seq_on(void) { return cd_seq_n() > 0 && cd.seq_cur >= 0; }
-static float cd_seq_root(void)              /* the chord now's root: cents from A4, its octave near 240 Hz */
+static int cd_seq_oct(int i) { return 2 + (int)(((proj.seq[i][0] >> 4) + 1u) & 3u); }   /* (2..5; 3 as made) */
+static float cd_seq_root(void)              /* the chord now's root: cents from A4, in the octave chosen (C4 -900) */
 {
-    float r = (float)((int)proj.seq[cd.seq_cur][0] - 1) * 100.0f - 900.0f;
-    while (r > -449.0f)
-        r -= 1200.0f;
-    while (r < -1649.0f)
-        r += 1200.0f;
-    return r;
+    return (float)((int)(proj.seq[cd.seq_cur][0] & 15u) - 1) * 100.0f - 900.0f + (float)(cd_seq_oct(cd.seq_cur) - 4) * 1200.0f;
 }
 static float cd_cents(int white);
 static int cd_root(void);
@@ -450,11 +446,7 @@ static void cd_drone_cents(float *c)            /* c[0] the root, c[1] the upper
         const int16_t *iv = CD_SEQ_IV[cd_seq_kind(cd.seq_cur)];
         c[0] = cd_seq_root();
         c[1] = c[0] + (float)(iv[3] >= 0 ? iv[3] : iv[2] >= 0 ? iv[2] : iv[1]);
-        c[2] = iv[2] >= 0 ? c[0] + (float)iv[1] : c[0] + 1200.0f;
-        if (c[1] > CD_DRONE_TOP)
-            c[1] -= 1200.0f;
-        if (c[2] > CD_DRONE_TOP)
-            c[2] -= 1200.0f;
+        c[2] = iv[2] >= 0 ? c[0] + (float)iv[1] : c[0] + 1200.0f;   /* (in the octave chosen, as voiced) */
         return;
     }
     cd_drone_pick(&lo, &hi);
