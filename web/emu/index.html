@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ZEN-1 in the browser</title>
-<meta name="description" content="ZEN-1, ambient custom firmware for the M-VAVE FM-1, in your browser: the same code the FM-1 runs.">
+<title>Boreal in the browser</title>
+<meta name="description" content="Boreal, ambient custom firmware for the M-VAVE FM-1, in your browser: the same code the FM-1 runs.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
@@ -75,7 +75,7 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
 <body>
 <main>
 <header>
-  <h1>ZEN-1 <small lang="ja" style="font-weight:400;opacity:.6">禅</small></h1>
+  <h1>Boreal</h1>
   <p>Ambient scenes for the M-VAVE FM-1, in your browser: the same code the FM-1 runs, with sound.</p>
   <nav><a href="../">About</a><a href="__REPO__">Source</a></nav>
 </header>
@@ -105,7 +105,7 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
     </ul>
   </section>
 
-  <p class="modes">ZEN-1 has two modes, and the same buttons and keys do different things in each: <b>a scene</b>
+  <p class="modes">Boreal has two modes, and the same buttons and keys do different things in each: <b>a scene</b>
     (the ambient mode it starts in) and <b>the koto instrument</b>. Hold <b>HOME</b> to switch between them; the screen
     shows which one you're in.</p>
 
@@ -229,7 +229,7 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
   <section>
     <h2>About this page</h2>
     <ul>
-      <li>It's the firmware itself, not a recording: what you hear is ZEN-1 running, at the FM-1's 44.1 kHz.</li>
+      <li>It's the firmware itself, not a recording: what you hear is Boreal running, at the FM-1's 44.1 kHz.</li>
       <li><b>SAVE</b> keeps your settings in this browser, as the FM-1 keeps them in its memory. <b>Factory reset</b>
         (under the panel) forgets them.</li>
       <li>The browser emulator comes from <a href="https://github.com/charlesvestal/fm1-fomni">FoMni</a>; the idea from
@@ -238,7 +238,7 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
   </section>
 </div>
 </main>
-<footer><p>ZEN-1 is GPL-3.0, no warranty. <a href="../">About ZEN-1</a> · <a href="__REPO__">Source</a></p></footer>
+<footer><p>Boreal is GPL-3.0, no warranty, based on ZEN-1. <a href="__REPO__">Source</a></p></footer>
 
 <script>
 "use strict";
@@ -603,7 +603,7 @@ async function switchOn() {
           if (m.fb) drawScreen(m.fb);
           drawLights(m.buttons, m.keys);
           window.zen1Last = m;
-          if (m.load !== undefined && DEV) cpu.textContent = `ZEN-1 uses ${m.load}% of this computer's time`;
+          if (m.load !== undefined && DEV) cpu.textContent = `Boreal uses ${m.load}% of this computer's time`;
           if (m.store) saveStore(m.store);
         }
       };
