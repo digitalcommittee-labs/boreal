@@ -14,20 +14,23 @@ static struct {
     int32_t n, len, wait;                       /* samples done, its length, samples before it starts */
     float ph, f0, g, pl, pr, vib, var;          /* phase (turns); base pitch (Hz); its loudness; pan; its vibrato's
                                                  * phase; a variant (the loon's tremolo, ...) */
+    float g_was, dph_was;                       /* last block's gain and pitch: each block glides from them, sample
+                                                 * by sample (a step a block is heard as a crackle) */
     svf_t s1, s2;
 } call[CALL_N];
 
 static void call_start(int kind, int vel, int pan, float f0, float delay_s, float var)
 {
-    int i, best = 0;
-    for (i = 0; i < CALL_N; i++)                /* a free voice, else the one most of the way through */
-        if (call[i].n >= call[i].len) {
-            best = i;
+    int i;
+    for (i = 0; i < CALL_N; i++)                /* a free voice (none: this call is let go, never one cut short:
+                                                 * a click) */
+        if (call[i].n >= call[i].len && call[i].wait <= 0)
             break;
-        } else if (call[i].len && (float)call[i].n / (float)call[i].len > (float)call[best].n / (float)(call[best].len + 1))
-            best = i;
-    i = best;
+    if (i >= CALL_N)
+        return;
     call[i].n = call[i].len = 0;
+    call[i].g_was = 0.0f;
+    call[i].dph_was = -1.0f;
     call[i].ph = call[i].vib = 0.0f;
     call[i].s1.lp = call[i].s1.bp = call[i].s2.lp = call[i].s2.bp = 0.0f;
     call[i].kind = kind;
@@ -83,7 +86,8 @@ static void call_shape(int i, float u, float *hz, float *amp)
                       : u < 0.85f ? call_lerp(1.5f, 1.56f, (u - 0.42f) / 0.43f)
                                   : call_lerp(1.56f, 1.38f, call_ease((u - 0.85f) / 0.15f));
             *hz = f * p * (1.0f + (0.004f + 0.01f * u) * fm_sin_turns(call[i].vib));
-            a = call_ease(u * 7.0f) * call_ease((1.0f - u) * 5.0f) * (u > 0.27f && u < 0.33f ? 0.55f : 1.0f);
+            a = call_ease(u * 7.0f) * call_ease((1.0f - u) * 5.0f) *
+                (1.0f - 0.45f * call_ease(1.0f - fm_fabsf(u - 0.3f) * 25.0f));   /* (a soft dip between its notes) */
         }
     } else if (call[i].kind == FM_CALL_WOLF) {  /* a breath, up, holding, then sliding down and away */
         float p = u < 0.16f ? call_lerp(1.0f, 1.62f, call_ease(u / 0.16f))
@@ -124,8 +128,17 @@ static void calls_render(float *ml, float *mr)
         dph = hz / FM_SR;
         fbr = svf_f(2.0f * hz);
         g = call[i].g * amp * 0.16f;
+        {
+            float g0 = call[i].g_was, d0 = call[i].dph_was < 0.0f ? dph : call[i].dph_was,
+                  gs = (g - g0) * (1.0f / (float)BLK), ds = (dph - d0) * (1.0f / (float)BLK);
+            call[i].g_was = g;
+            call[i].dph_was = dph;
+            g = g0 + gs * (float)k;
+            dph = d0 + ds * (float)k;
         for (; k < BLK && call[i].n < call[i].len; k++, call[i].n++) {
             float y, s = fm_sin_turns(call[i].ph);
+            g += gs;
+            dph += ds;
             if (call[i].kind == FM_CALL_LOON)       /* hollow: the 2nd and 3rd partials quiet */
                 y = s + 0.22f * fm_sin_turns(2.0f * call[i].ph) + 0.07f * fm_sin_turns(3.0f * call[i].ph);
             else if (call[i].kind == FM_CALL_WOLF) {   /* fuller, and its breath (noise at the 2nd partial) */
@@ -141,6 +154,7 @@ static void calls_render(float *ml, float *mr)
                 call[i].ph -= 1.0f;
             ml[k] += g * y * call[i].pl;
             mr[k] += g * y * call[i].pr;
+        }
         }
     }
 }
