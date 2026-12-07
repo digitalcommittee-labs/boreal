@@ -828,7 +828,7 @@ static int amb_leds(void)
         plat_leds(0, 0);
         return 1;
     }
-    db = (1u << B_FX) | (1u << B_SEL) | (1u << B_ENV) | (1u << B_SEQ) | (1u << B_GLO) | (amb.sc->regrow ? 1u << B_PLAY : 0u) | (1u << B_SAVE) | (1u << B_HOME) |
+    db = (1u << B_FX) | (1u << B_SEL) | (1u << B_ENV) | (1u << B_SEQ) | (1u << B_GLO) | (1u << B_PLAY) | (1u << B_SAVE) | (1u << B_HOME) |
          (1u << B_OCTDN) | (1u << B_OCTUP) | (ZN_HUD ? 1u << B_REC : 0u);   /* (REC: the testing builds'
                                                        * readout) */
     for (i = 0; i < FM_NWHITE; i++)
@@ -1448,7 +1448,12 @@ static void amb_button(int b)                      /* on release, unless the pre
         amb.sleep_end = plat_ms() + (uint32_t)AMB_SLEEP_MIN[amb.sleep] * 60000u;
         say("SLEEP", AMB_SLEEP_NAME[amb.sleep]);
         break;
-    case B_PLAY: amb_regrow(1); break;
+    case B_PLAY:                                   /* Play / Stop: the music (the picture stays; its nature,
+                                                    * its animals go on) */
+        cd_play(cd_stopped);
+        say(cd_stopped ? "STOP" : "PLAY", cd_stopped ? "the music stops" : "from the first bar");
+        ui.msg_until = plat_ms() + 1500u;
+        break;
     case B_LFO:                                    /* the scene's notes out over MIDI, or not (kept) */
         proj.midi_out = (uint8_t)!proj.midi_out;
         if (!proj.midi_out)
@@ -1662,8 +1667,12 @@ static void amb_midi_in(void)
         uint32_t st = (pkt >> 8) & 0xF0u, ch = (pkt >> 8) & 0x0Fu, n = (pkt >> 16) & 0x7Fu, v = (pkt >> 24) & 0x7Fu;
         if (((pkt >> 8) & 0xFFu) == 0xF8u)          /* a MIDI clock: the Tempo page follows it */
             cd_clock_tick();
-        else if (((pkt >> 8) & 0xFFu) == 0xFAu)     /* Start: the first beat now */
+        else if (((pkt >> 8) & 0xFFu) == 0xFAu || ((pkt >> 8) & 0xFFu) == 0xFBu) {   /* Start (Continue): the first
+                                                                                      * beat now, playing */
+            cd_play(1);
             cd_clock_start();
+        } else if (((pkt >> 8) & 0xFFu) == 0xFCu)   /* Stop */
+            cd_play(0);
         else if ((st == 0x90u || st == 0x80u) && ch <= 2u)
             amb_live_note((int)ch, (int)n, st == 0x90u ? (int)v : 0);
         else if (st == 0x90u && v)

@@ -78,6 +78,7 @@ extern void (*fm_voice_tap)(int id, int part, float cents, int vel, int dur_ms);
 enum { FM_CALL_LOON, FM_CALL_WOLF, FM_CALL_FROG, FM_NCALL };
 void fm_call(int kind, int vel, int pan);
 extern void (*fm_voice_off_tap)(int id);
+void fm_voice_notes_off(void);                   /* every scene note lets go, the beds and calls go on (Stop) */
 void fm_voice_all_off(void);                     /* every scene note lets go: one command (a scene's leave) */
 void fm_tape(int pct);                           /* tape warmth 0..100: softer highs, a ducked hiss, wow (scenes) */
 void fm_depth(int pct);                          /* depth 0..100: the scene's sound bright to mellow */

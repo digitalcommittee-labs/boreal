@@ -1,29 +1,36 @@
-# the picture: PLAY grows a new one through a fade; the night grows another. (no keeping one:
-# REC has no use in a scene, and its light is dark)
-# (ZEN-1 boots into the scene)
-wait 800
-wait 2000
+# PLAY: Play / Stop. Stop lets the music go (the pad, the bass, the notes) and holds the clock; the picture stays
+# (no new picture any more); Play again from the first bar. MIDI Start and Stop do the same.
+# (ZEN-1 boots into the scene, playing)
+wait 2800
 expect mode 1
+expect stopped 0
 expect regrows 0
-expect kept 0
-expect seed16 >-1
 tap PLAY
-wait 250
-expect fade <200
-wait 1200
-expect regrows 1
+wait 300
+expect stopped 1
+expect regrows 0
 expect fade 256
-expect seed16 3345
-shot regrown.png
-# REC: nothing kept, nothing saved, the light dark
+wait 16000
+expect bar 0
+# (every note let go, none new: silence but the scene's nature)
+expect nvoices 0
+shot stopped.png
+tap PLAY
+wait 300
+expect stopped 0
+expect regrows 0
+wait 4000
+expect bar >0
+# MIDI Stop, then Start
+midi FC 00 00
+wait 300
+expect stopped 1
+midi FA 00 00
+wait 300
+expect stopped 0
+expect bar 0
+# REC: nothing kept, the light as before
 tap REC
 wait 2000
 expect kept 0
-# (REC glows dim in testing builds, as the tests run: it shows the load readout; dark in a release)
 expect ledREC 1
-expect regrows 1
-# after a reboot: nothing kept
-reboot
-wait 1500
-expect mode 1
-expect kept 0

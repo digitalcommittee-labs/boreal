@@ -535,7 +535,7 @@ static void au_nature(void)
 static void au_bass_step(void)                  /* (as Boreal's: the chord's root, 41..73 Hz) */
 {
     float c;
-    if (!au.kv[AK_BASS]) {
+    if (!au.kv[AK_BASS] || cd_stopped) {          /* (off; or stopped: heard again from Play) */
         if (au.bass.on)
             fm_voice_off(AU_ID_BASS + au.bass.bank);
         au.bass.on = 0;
@@ -553,7 +553,7 @@ static void au_bass_step(void)                  /* (as Boreal's: the chord's roo
     au.bass.bank ^= 1;
     au.bass.on = 1;
     au.bass.cents = c;
-    fm_voice(AU_ID_BASS + au.bass.bank, 7, c, 100, 64, 0);
+    cd_voice(AU_ID_BASS + au.bass.bank, 7, c, 100, 64, 0);
     au.basses++;
 }
 static void au_mix_levels(void)

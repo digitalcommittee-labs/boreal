@@ -675,7 +675,7 @@ static void bo_nature(void)                     /* the Wild page's sound: one of
 static void bo_bass_step(void)
 {
     float c;
-    if (!bo.kv[BK_BASS]) {
+    if (!bo.kv[BK_BASS] || cd_stopped) {          /* (off; or stopped: heard again from Play) */
         if (bo.bass.on)
             fm_voice_off(BO_ID_BASS + bo.bass.bank);
         bo.bass.on = 0;
@@ -693,7 +693,7 @@ static void bo_bass_step(void)
     bo.bass.bank ^= 1;
     bo.bass.on = 1;
     bo.bass.cents = c;
-    fm_voice(BO_ID_BASS + bo.bass.bank, 7, c, 100, 64, 0);
+    cd_voice(BO_ID_BASS + bo.bass.bank, 7, c, 100, 64, 0);
     bo.basses++;
 }
 static void bo_mix_levels(void)
@@ -910,7 +910,7 @@ static void bo_step(uint32_t dt_ms)
     }
     for (i = 0; i < BO_NQ; i++)
         if (bo_q[i].at && (int32_t)(bo.ms - bo_q[i].at) >= 0) {
-            fm_voice(bo_q[i].id, bo_q[i].part, bo_q[i].cents, bo_q[i].vel, bo_q[i].pan, bo_q[i].dur);
+            cd_voice(bo_q[i].id, bo_q[i].part, bo_q[i].cents, bo_q[i].vel, bo_q[i].pan, bo_q[i].dur);
             bo_q[i].at = 0;
         }
     bo_depth_send();

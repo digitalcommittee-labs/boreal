@@ -179,6 +179,7 @@ void fm_bed(int which, int pct) { post(C_BED, which, pct, 0.0f); }
 void fm_bed_mod(int which, int pct) { post(C_BED_MOD, which, pct, 0.0f); }
 void fm_bed_style(int which, int style) { post(C_BED_STYLE, which, style, 0.0f); }
 void fm_voice_all_off(void) { post(C_VOICE_ALL_OFF, 0, 0, 0.0f); }
+void fm_voice_notes_off(void) { post(C_VOICE_ALL_OFF, 1, 0, 0.0f); }
 void fm_tape(int pct) { post(C_TAPE, 0, pct < 0 ? 0 : pct > 100 ? 100 : pct, 0.0f); }
 void fm_depth(int pct) { post(C_DEPTH, 0, pct < 0 ? 0 : pct > 100 ? 100 : pct, 0.0f); }
 void fm_frog(int slot, int seg, int vel, int pan, int rate_pct)
@@ -895,6 +896,8 @@ static void drain(void)
             for (i = 0; i < FM_NVOICE; i++)
                 if (vc[i].live && vc[i].id >= FM_VOICE_ID)
                     release(i);
+            if (c.a)                               /* (the notes only: a scene's Stop; its nature and animals go on) */
+                break;
             for (i = 0; i < FM_NSHOT; i++)              /* and the frogs' calls */
                 bed.shot[i].data = 0;
             bed.drip = 0;                          /* and a shower's drips (the scene is left) */

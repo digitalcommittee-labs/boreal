@@ -730,6 +730,8 @@ static int expect(const char *what, const char *val)
         got = (long)cd.chords;
     else if (!strcmp(what, "phrases"))
         got = (long)cd.phrases;
+    else if (!strcmp(what, "stopped"))          /* PLAY: the music stopped */
+        got = (long)cd_stopped;
     else if (!strcmp(what, "seqcur"))           /* the drone's own chord now (-1 none); the drone's root, upper, middle (cents) */
         got = (long)cd.seq_cur;
     else if (!strcmp(what, "seqsteps"))

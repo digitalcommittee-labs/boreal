@@ -166,6 +166,13 @@ static struct {
     int heavy_n;
     uint32_t echoes;
 } cd;
+static uint8_t cd_stopped;                 /* PLAY: the music stopped (the scene's nature and animals go on) */
+/* a scene's musical note, unless stopped */
+static void cd_voice(int id, int part, float cents, int vel, int pan, int dur_ms)
+{
+    if (!cd_stopped)
+        fm_voice(id, part, cents, vel, pan, dur_ms);
+}
 
 /* the Key page's key (proj.key 1..12: C..B): the scale's first note (white key 0, the drone's home) on it, the
  * nearest way, whatever the mood, 本数 or the drift; 0: the mood's (and the drift's) */
@@ -493,7 +500,7 @@ static void cd_dv_breath(int i, const float *cents)
         return;
     }
     cd.dv[i].bank ^= 1;
-    fm_voice(CD_DRONE + 2 * i + cd.dv[i].bank, 2, cents[i], i == 2 ? 50 : 60 + (int)(sc_rnd() % 8u),
+    cd_voice(CD_DRONE + 2 * i + cd.dv[i].bank, 2, cents[i], i == 2 ? 50 : 60 + (int)(sc_rnd() % 8u),
              i == 0 ? 64 : i == 1 ? 84 : 44, 0);
     cd.dv[i].on = 1;
 }
@@ -559,7 +566,7 @@ static void cd_chord_mark(void)
         for (g = 0; g < 4 && iv[g] >= 0; g++) {
             if (n >= room)
                 break;
-            fm_voice(CD_PLUCK + (cd.pluck_n++ & 15), 1, r + (float)iv[g], g ? 38 : 50, cd_pan(0.35f + 0.1f * (float)g), 2600);
+            cd_voice(CD_PLUCK + (cd.pluck_n++ & 15), 1, r + (float)iv[g], g ? 38 : 50, cd_pan(0.35f + 0.1f * (float)g), 2600);
             n++;
         }
         if (n)
@@ -572,7 +579,7 @@ static void cd_chord_mark(void)
             continue;
         if ((int)fm_nvoices > FM_NVOICE - 3)
             break;
-        fm_voice(CD_PLUCK + (cd.pluck_n++ & 15), 1, cd_cents(k), n ? 38 : 50, cd_pan(0.35f + 0.1f * (float)n), 2600);
+        cd_voice(CD_PLUCK + (cd.pluck_n++ & 15), 1, cd_cents(k), n ? 38 : 50, cd_pan(0.35f + 0.1f * (float)n), 2600);
         n++;
     }
     if (n)
@@ -704,6 +711,7 @@ static void cd_dawn(void)
 static void cd_init(uint32_t seed)
 {
     memset(&cd, 0, sizeof cd);
+    cd_stopped = 0;                           /* (a scene comes in playing) */
     cd_activity(0.25f);
     cd.tokens = 2.0f;
     cd.lo = 3;
@@ -894,6 +902,33 @@ static void cd_clock_start(void)               /* (MIDI Start: the first beat no
     cd.tk_frac = 0.0f;
     cd.last_hb = cd.last_bar = 0;
 }
+static void cd_drone(int on);
+/* PLAY: Stop lets every note go (the pad, the bass, the notes, their echoes) and holds the clock; Play starts again
+ * from the first bar (the Chords page's first chord), the pad breathing in at once */
+static void cd_play(int on)
+{
+    int j;
+    if (on == !cd_stopped)
+        return;
+    if (!on) {
+        cd_stopped = 1;
+        fm_voice_notes_off();
+        for (j = 0; j < CD_NECHO; j++)
+            cd.echo[j].at = 0;
+        for (j = 0; j < CD_NRUN; j++)
+            cd.run[j].at = 0;
+        for (j = 0; j < 12; j++)
+            cd.pq[j].wait = 0.0f;
+        return;
+    }
+    cd_stopped = 0;
+    cd_clock_start();
+    cd.seq_key = -2;                           /* (the first chord heard again) */
+    if (cd.drone_on) {
+        cd_drone(0);
+        cd_drone(1);
+    }
+}
 static float cd_grid_wait(void)               /* ms to the grid's next step (0: on it now) */
 {
     int div = cd_div();
@@ -913,7 +948,7 @@ static void cd_emit(int part, float cents, int vel, int pan, int dur, int echo)
     float w = cd_grid_wait();
     int j;
     if (w <= 0.0f) {
-        fm_voice(CD_PLUCK + (cd.pluck_n++ & 15), part, cents, vel, pan, dur);
+        cd_voice(CD_PLUCK + (cd.pluck_n++ & 15), part, cents, vel, pan, dur);
         if (echo)
             cd_echo_add(cents, vel, pan, part);
         return;
@@ -983,7 +1018,7 @@ static int cd_note(float pos, float strength, int dur_ms, int part)
     if (cd_div())                             /* on the grid: the note waits for it (its echo from there) */
         cd_emit(part, c, vel, cd_pan(pos), dur_ms, 1);
     else {
-        fm_voice(CD_PLUCK + (cd.pluck_n++ & 15), part, c, vel, cd_pan(pos), dur_ms);
+        cd_voice(CD_PLUCK + (cd.pluck_n++ & 15), part, c, vel, cd_pan(pos), dur_ms);
         if (sc_frand() < 0.3f * cd.echo_amt && k + cd_nd() < FM_NWHITE)
             c = cd_cents(k + cd_nd());        /* the echo an octave up (five white keys; seven) */
         cd_echo_add(c, vel, cd_pan(pos), part);
@@ -1011,7 +1046,7 @@ static int cd_note_key(int k, float pos, float strength, int dur_ms, int part, u
         dur_ms = dur_ms * 3 / 5;
     }
     c = cd_cents(k);
-    fm_voice(CD_PLUCK + (cd.pluck_n++ & 15), part, c, vel, cd_pan(pos), dur_ms);
+    cd_voice(CD_PLUCK + (cd.pluck_n++ & 15), part, c, vel, cd_pan(pos), dur_ms);
     cd.last_deg = k;
     cd.notes++;
     if (sc_frand() < 0.3f * cd.echo_amt && k + 5 <= 25)
@@ -1049,7 +1084,7 @@ static void cd_light(int scale)
 static void cd_memory(int k, float pos)
 {
     k = k < 0 ? 0 : k >= FM_NWHITE ? FM_NWHITE - 1 : k;
-    fm_voice(CD_RUN + (cd.run_n++ & 7), 4, cd_cents(k), 30 + (int)(sc_rnd() % 14u), cd_pan(pos), 2200);
+    cd_voice(CD_RUN + (cd.run_n++ & 7), 4, cd_cents(k), 30 + (int)(sc_rnd() % 14u), cd_pan(pos), 2200);
     cd.memories++;
 }
 
@@ -1078,8 +1113,8 @@ static int cd_heavy(float pos, float strength)
     while (c < -2075.0f)                      /* 130 Hz */
         c += 1200.0f;
     vel = 50 + (int)(50.0f * fm_clampf(strength, 0.0f, 1.0f));
-    fm_voice(CD_HEAVY + (cd.heavy_n++ & 3), 4, c, vel, cd_pan(pos), 2500);
-    fm_voice(FM_VOICE_ID + 45, 5, c + 1200.0f, vel * 3 / 4, cd_pan(pos), 2600);   /* and a soft, deep bowl an octave
+    cd_voice(CD_HEAVY + (cd.heavy_n++ & 3), 4, c, vel, cd_pan(pos), 2500);
+    cd_voice(FM_VOICE_ID + 45, 5, c + 1200.0f, vel * 3 / 4, cd_pan(pos), 2600);   /* and a soft, deep bowl an octave
                                                                                  * up, on part 5 (wanted it more special) */
     cd.notes++;
     cd_echo_add(c, vel, cd_pan(pos), 4);
@@ -1095,7 +1130,7 @@ static int cd_touch(float pos, float strength)
     k = cd.last_deg + 2;
     while (k >= FM_NWHITE)
         k -= cd_nd();
-    fm_voice(CD_RUN + (cd.run_n++ & 7), 3, cd_cents(k), 28 + (int)(40.0f * fm_clampf(strength, 0.0f, 1.0f)), cd_pan(pos), 400);
+    cd_voice(CD_RUN + (cd.run_n++ & 7), 3, cd_cents(k), 28 + (int)(40.0f * fm_clampf(strength, 0.0f, 1.0f)), cd_pan(pos), 400);
     cd.notes++;
     return 1;
 }
@@ -1181,7 +1216,7 @@ static void cd_swell_chord(int k0, int vel, float pos, int dur_ms)
 {
     int k[4], n = cd_chord_notes(k0 < -50 ? cd_pad_base() : k0, k), i;
     for (i = 0; i < n; i++)
-        fm_voice(CD_PADSW + (cd.pad_sw_n++ & 7), 4, cd_cents(k[i]), i ? vel * 3 / 4 : vel,
+        cd_voice(CD_PADSW + (cd.pad_sw_n++ & 7), 4, cd_cents(k[i]), i ? vel * 3 / 4 : vel,
                  cd_pan(fm_clampf(pos + 0.12f * (float)i - 0.12f, 0.0f, 1.0f)), dur_ms - 250 * i);
 }
 static void cd_pad_off(void)
@@ -1228,7 +1263,7 @@ static void cd_pad_step(uint32_t dt_ms)      /* held: the chord sounding, a new 
     cd_pad_off();
     cd.pad_bank ^= 1;
     for (i = 0; i < n; i++) {
-        fm_voice(CD_PADH + cd.pad_bank * 4 + i, 4, c[i], i ? 56 : 66, cd_pan(0.3f + 0.4f * (float)i / (float)(n > 1 ? n - 1 : 1)), 0);
+        cd_voice(CD_PADH + cd.pad_bank * 4 + i, 4, c[i], i ? 56 : 66, cd_pan(0.3f + 0.4f * (float)i / (float)(n > 1 ? n - 1 : 1)), 0);
         cd.pad_c[i] = c[i];
     }
     cd.pad_n = n;
@@ -1240,14 +1275,14 @@ static void cd_step(uint32_t dt_ms)
     int j;
     cd.now_ms += dt_ms;
     {
-        float t = cd.tk_frac + (float)dt_ms * (float)CD_PPQ / cd_beat_ms();
+        float t = cd_stopped ? 0.0f : cd.tk_frac + (float)dt_ms * (float)CD_PPQ / cd_beat_ms();
         cd.tk += (uint32_t)t;
         cd.tk_frac = t - (float)(uint32_t)t;
     }
     for (j = 0; j < 12; j++)                  /* notes waiting for the grid */
         if (cd.pq[j].wait > 0.0f && (cd.pq[j].wait -= (float)dt_ms) <= 0.0f) {
             cd.pq[j].wait = 0.0f;
-            fm_voice(CD_PLUCK + (cd.pluck_n++ & 15), cd.pq[j].part, cd.pq[j].cents, cd.pq[j].vel, cd.pq[j].pan, cd.pq[j].dur);
+            cd_voice(CD_PLUCK + (cd.pluck_n++ & 15), cd.pq[j].part, cd.pq[j].cents, cd.pq[j].vel, cd.pq[j].pan, cd.pq[j].dur);
             if (cd.pq[j].echo)
                 cd_echo_add(cd.pq[j].cents, cd.pq[j].vel, cd.pq[j].pan, cd.pq[j].part);
         }
@@ -1283,7 +1318,7 @@ static void cd_step(uint32_t dt_ms)
         cd.tokens = 3.0f;
     for (j = 0; j < CD_NRUN; j++)
         if (cd.run[j].at && (int32_t)(cd.now_ms - cd.run[j].at) >= 0) {
-            fm_voice(CD_RUN + (cd.run_n++ & 7), 3, cd_cents(cd.run[j].key), cd.run[j].vel < 12 ? 12 : cd.run[j].vel, cd.run[j].pan,
+            cd_voice(CD_RUN + (cd.run_n++ & 7), 3, cd_cents(cd.run[j].key), cd.run[j].vel < 12 ? 12 : cd.run[j].vel, cd.run[j].pan,
                      cd.run[j].dur);
             cd.run[j].at = 0;
             cd.notes++;
@@ -1318,7 +1353,7 @@ static void cd_step(uint32_t dt_ms)
     for (j = 0; j < CD_NECHO; j++)
         if (cd.echo[j].at && (int32_t)(cd.now_ms - cd.echo[j].at) >= 0) {
             if (fm_nvoices < FM_NVOICE - 1 && cd.echo[j].vel >= 10) {   /* never steals: dropped when full */
-                fm_voice(CD_PLUCK + (cd.pluck_n++ & 15), cd.echo[j].part, cd.echo[j].cents, cd.echo[j].vel, cd.echo[j].pan,
+                cd_voice(CD_PLUCK + (cd.pluck_n++ & 15), cd.echo[j].part, cd.echo[j].cents, cd.echo[j].vel, cd.echo[j].pan,
                          1200);
                 cd.echoes++;
             }
