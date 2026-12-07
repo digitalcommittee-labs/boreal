@@ -191,7 +191,16 @@ static void cd_set_scale(int s)
     cd.west = s >= CD_MAJOR && s <= CD_PHRYG ? s - CD_MAJOR + 1 : 0;
     fm_set(P_SCALE, cd.west ? proj.par[P_SCALE] : s);
 }
-static int cd_prog(void) { return 0; }   /* (the progressions: gone; the drone's own chords instead, cd_seq_*) */
+static int cd_prog(void) { return 0; }
+
+/* the Pad types (each scene's Sound page; the pad: what was the drone, part 2), sixteen, each its own colour */
+#define SC_NPADT 16
+static const uint8_t SC_PAD_SLOT[SC_NPADT] = {ZN_DARK_DRONE, ZN_DEEP_PAD, ZN_SOFT_PAD, ZN_AURORA, ZN_ABYSS, ZN_GLASS_PAD,
+                                              ZN_CHOIR, ZN_STRINGS, ZN_BREATH, ZN_ORGAN, ZN_HALO, ZN_BRASS, ZN_TAPE,
+                                              ZN_HOLLOW, ZN_METAL, ZN_TREMOLO};
+static const char *const SC_PAD_NAME[SC_NPADT] = {"Dark", "Deep", "Soft", "Aurora", "Abyss", "Glass", "Choir", "Strings",
+                                                  "Breath", "Organ", "Halo", "Brass", "Tape", "Hollow", "Metal",
+                                                  "Tremolo"};   /* (the progressions: gone; the drone's own chords instead, cd_seq_*) */
 
 /* the drone's own chords (the Chords page, proj.seq): each a root, a kind and a length in bars, in turn, round. The
  * drone (and a scene's bass) sound them, each new one heard soft on its bar; the scene's notes keep their own

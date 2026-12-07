@@ -8,10 +8,10 @@
  *
  *   KNOB 1 Activity   2 Instrument (Piano, Rhodes, Sine, Kalimba, Music Box, Vibes, Handpan, Harp, Koto, Mallet,
  *                     Bell, Ice, Furin)   3 Cutoff (the drone's low pass; the reverb fixed at 80)
- *   MIX: Notes, Drone, Air, Bass (a low drone: its level, 0 off)
+ *   MIX: Notes, Pad (the held chord, what was the drone), Air, Bass (a low drone: its level, 0 off)
  *   NATURE: Wind (how often it gusts), Mist, Air Type, Leaves (how many fall)
  *   MUSIC: Echo, Warmth, Phrases (Free, Loops), Tide
- *   SOUND: Bass Type, Drone Type, Rests (the notes' silences now and then: on, off)
+ *   SOUND: Bass Type, Pad Type (sixteen: SC_PAD_NAME), Rests (the notes' silences now and then: on, off)
  *   WILD: Nature (Off, Brook, Trickle, Fire, Lake Ice, Deep), Nature Vol, Animals (Off, Owl, Loon, Wolf, Bullfrog,
  *         All), Calls (how often)
  *   White keys  a note at once; a leaf lets go above where the key is, and the water rings there
@@ -40,12 +40,12 @@ enum { AK_MOOD, AK_ACT, AK_TONE, AK_SPACE, AK_NOTES, AK_DRONE, AK_AIR, AK_BASS, 
        AK_BASST = SC_EXT0, AK_DRONET, AK_RESTS, AK_SND4, AK_NATURE, AK_NATVOL, AK_WILD3, AK_WILD4,
        AK_ANIMAL = SC_EXT0 + 12, AK_ANIVOL, AK_CALLS };
 static const int16_t AU_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default */
-    {0, 4, 1, 0}, {0, 100, 1, 30}, {0, AU_NTONE - 1, 1, 0}, {0, 100, 1, 70},  /* Mood, Activity, Instrument, Cutoff */
+    {0, 4, 1, 0}, {0, 100, 1, 30}, {0, AU_NTONE - 1, 1, 0}, {0, 100, 1, 100}, /* Mood, Activity, Instrument, Cutoff (open) */
     {0, 100, 1, 55}, {0, 100, 1, 35}, {0, 100, 1, 30}, {0, 100, 1, 25},       /* Notes, Drone, Air, Bass */
     {0, 3, 1, FM_AIR_BREEZE}, {0, 100, 1, 45}, {0, 100, 1, 45}, {0, 100, 1, 15},   /* Air Type, Leaves, Echo, Warmth */
     {0, 100, 1, 35}, {0, 100, 1, 40}, {0, 1, 1, 0}, {0, 100, 1, 50},          /* Wind, Mist, Phrases, Tide */
     {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (the Key page: the glue's) */
-    {0, 2, 1, 0}, {0, 2, 1, 1}, {0, 1, 1, 0}, {0, 0, 0, 0},                   /* Sound: Bass Type, Drone, Rests (On) */
+    {0, 2, 1, 0}, {0, SC_NPADT - 1, 1, 1}, {0, 1, 1, 0}, {0, 0, 0, 0},       /* Sound: Bass Type, Pad (Deep), Rests (On) */
     {0, 5, 1, 1}, {0, 100, 1, 35}, {0, 0, 0, 0}, {0, 0, 0, 0},                /* Wild: Nature (Brook), Nature Vol */
     {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (no Pad page) */
     {0, SC_NAN - 1, 1, SC_AN_LOON}, {0, 100, 1, 45}, {0, 100, 1, 30}, {0, 0, 0, 0},   /* Fauna: Animals, Animal Vol,
@@ -74,8 +74,6 @@ static const char *const AU_TONE_NAME[AU_NTONE] = {"Piano", "Rhodes", "Sine", "K
                                                    "Harp", "Koto", "Mallet", "Bell", "Ice", "Furin"};
 static const uint8_t AU_BASS_SLOT[3] = {ZN_SUB_BASS, ZN_PULSE_BASS, ZN_GROWL_BASS};
 static const char *const AU_BASS_NAME[3] = {"Sub", "Pulse", "Growl"};
-static const uint8_t AU_DRONE_SLOT[3] = {ZN_DARK_DRONE, ZN_DEEP_PAD, ZN_SOFT_PAD};
-static const char *const AU_DRONE_NAME[3] = {"Dark", "Deep", "Soft"};
 static const int8_t AU_NAT_STYLE[6] = {-1, FM_WATER_BROOK, FM_WATER_TRICKLE, FM_WATER_FIRE, FM_WATER_ICE, FM_WATER_DEEP};
 static const char *const AU_NAT_NAME[6] = {"Off", "Brook", "Trickle", "Fire", "Lake Ice", "Deep"};
 /* the foliage: eight hues (the light shade; the dark one a third darker): spruce green, fir green, scarlet maple,
@@ -614,7 +612,7 @@ SC_SMALL static void au_enter(uint32_t seed, int16_t *kv)
         cd_tune(AU_MOOD_SCALE[m], AU_MOOD_KEY[m]);
     cd_range(AU_KLO, AU_KN);
     fm_part_patch(1, AU_TONE_SLOT[kv[AK_TONE] % AU_NTONE]);
-    fm_part_patch(2, AU_DRONE_SLOT[kv[AK_DRONET] % 3]);
+    fm_part_patch(2, SC_PAD_SLOT[kv[AK_DRONET] % SC_NPADT]);
     fm_part_patch(3, ZN_MALLET);                      /* the geese's chime */
     fm_part_patch(5, ZN_RIN);
     fm_part_patch(7, AU_BASS_SLOT[kv[AK_BASST] % 3]);
@@ -814,7 +812,7 @@ SC_SMALL static void au_knob(int i, int32_t e)
             fm_part_patch(7, AU_BASS_SLOT[au.kv[i] % 3]);
             au.bass.cents = 1e9f;
             break;
-        case AK_DRONET: fm_part_patch(2, AU_DRONE_SLOT[au.kv[i] % 3]); break;
+        case AK_DRONET: fm_part_patch(2, SC_PAD_SLOT[au.kv[i] % SC_NPADT]); break;
         case AK_NATURE: au_nature(); break;
         default:
             if (e)
@@ -838,9 +836,9 @@ SC_SMALL static void au_knob(int i, int32_t e)
 
 SC_SMALL static void au_knob_text(int i, char *name, char *val)
 {
-    static const char *const N[SC_NKNOB] = {"Mood", "Activity", "Instrument", "Cutoff", "Notes", "Drone", "Air", "Bass",
+    static const char *const N[SC_NKNOB] = {"Mood", "Activity", "Instrument", "Cutoff", "Notes", "Pad", "Air", "Bass",
                                             "Air Type", "Leaves", "Echo", "Warmth", "Wind", "Mist", "Phrases",
-                                            "Tide", 0, 0, 0, 0, "Bass Type", "Drone Type", "Rests", 0, "Nature",
+                                            "Tide", 0, 0, 0, 0, "Bass Type", "Pad Type", "Rests", 0, "Nature",
                                             "Nature Vol", 0, 0, 0, 0, 0, 0, "Animals", "Animal Vol", "Calls", 0};
     static const char *const AIR[4] = {"Soft", "Leaves", "Leaves", "Insects"};
     if (i < 0 || i >= SC_NKNOB || !N[i] || AU_KNOB[i][1] <= AU_KNOB[i][0]) {
@@ -854,7 +852,7 @@ SC_SMALL static void au_knob_text(int i, char *name, char *val)
     case AK_AIRIS: copy_str(val, AIR[au.kv[i] & 3], 11); break;
     case AK_MELODY: copy_str(val, au.kv[i] ? "Loops" : "Free", 11); break;
     case AK_BASST: copy_str(val, AU_BASS_NAME[au.kv[i] % 3], 11); break;
-    case AK_DRONET: copy_str(val, AU_DRONE_NAME[au.kv[i] % 3], 11); break;
+    case AK_DRONET: copy_str(val, SC_PAD_NAME[au.kv[i] % SC_NPADT], 11); break;
     case AK_NATURE: copy_str(val, AU_NAT_NAME[au.kv[i] % 6], 11); break;
     case AK_RESTS: copy_str(val, au.kv[i] ? "Off" : "On", 11); break;
     case AK_ANIMAL: copy_str(val, SC_AN_NAME[au.kv[i] % SC_NAN], 11); break;

@@ -11,10 +11,10 @@
  *
  *   KNOB 1 Activity   2 Instrument (Ice, Piano, Rhodes, Sine, Kalimba, Music Box, Vibes, Handpan, Harp, Bell,
  *                     Furin, Mallet, Koto)   3 Cutoff (the drone's low pass; the reverb fixed at 80)
- *   MIX: Notes, Drone, Air, Bass (a low drone under it all: its level, 0 off)
+ *   MIX: Notes, Pad (the held chord, what was the drone), Air, Bass (a low drone under it all: its level, 0 off)
  *   NATURE: Lights (how active the northern lights are), Gusts (how often the wind gusts), Air Type, Snowfall
  *   MUSIC: Echo, Warmth, Phrases (Free, Loops), Tide
- *   SOUND: Bass Type (Sub, Pulse, Growl), Drone (Dark, Deep, Soft), Rests (the notes' silences now and then: on, off)
+ *   SOUND: Bass Type (Sub, Pulse, Growl), Pad Type (sixteen: SC_PAD_NAME), Rests (the notes' silences now and then: on, off)
  *   WILD: Nature (Off, Fire, Lake Ice, Brook, Trickle, Deep), Nature Vol, Animals (Off, Owl, Loon, Wolf, Bullfrog, All),
  *         Calls (how often; 0 never)
  *   White keys  a note at once, and the lights flare above where the key is across the lake
@@ -47,13 +47,13 @@ enum { BK_MOOD, BK_ACT, BK_TONE, BK_SPACE, BK_NOTES, BK_DRONE, BK_AIR, BK_BASS, 
        BK_BASST = SC_EXT0, BK_DRONET, BK_RESTS, BK_SND4, BK_NATURE, BK_NATVOL, BK_WILD3, BK_WILD4,
        BK_ANIMAL = SC_EXT0 + 12, BK_ANIVOL, BK_CALLS };
 static const int16_t BO_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default */
-    {0, 4, 1, 0}, {0, 100, 1, 30}, {0, BO_NTONE - 1, 1, 0}, {0, 100, 1, 70},  /* Mood, Activity, Instrument, Cutoff */
+    {0, 4, 1, 0}, {0, 100, 1, 30}, {0, BO_NTONE - 1, 1, 0}, {0, 100, 1, 100}, /* Mood, Activity, Instrument, Cutoff (open) */
     {0, 100, 1, 50}, {0, 100, 1, 40}, {0, 100, 1, 25}, {0, 100, 1, 35},       /* Notes, Drone, Air, Bass */
     {0, 3, 1, FM_AIR_BREEZE_SYNTH}, {0, 100, 1, 35}, {0, 100, 1, 50}, {0, 100, 1, 10},   /* Air Type, Snowfall,
                                                                                * Echo, Warmth */
     {0, 100, 1, 55}, {0, 100, 1, 30}, {0, 1, 1, 0}, {0, 100, 1, 50},          /* Lights, Gusts, Phrases, Tide */
     {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (the Key page: the glue's) */
-    {0, 2, 1, 0}, {0, 2, 1, 0}, {0, 1, 1, 0}, {0, 0, 0, 0},                   /* Sound: Bass Type, Drone, Rests (On) */
+    {0, 2, 1, 0}, {0, SC_NPADT - 1, 1, 0}, {0, 1, 1, 0}, {0, 0, 0, 0},       /* Sound: Bass Type, Pad (Dark), Rests (On) */
     {0, 5, 1, 2}, {0, 100, 1, 40}, {0, 0, 0, 0}, {0, 0, 0, 0},                /* Wild: Nature (Lake Ice), Nature Vol */
     {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (no Pad page) */
     {0, SC_NAN - 1, 1, SC_AN_OWL}, {0, 100, 1, 45}, {0, 100, 1, 30}, {0, 0, 0, 0},   /* Fauna: Animals, Animal Vol,
@@ -61,8 +61,6 @@ static const int16_t BO_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default */
 };
 static const uint8_t BO_BASS_SLOT[3] = {ZN_SUB_BASS, ZN_PULSE_BASS, ZN_GROWL_BASS};
 static const char *const BO_BASS_NAME[3] = {"Sub", "Pulse", "Growl"};
-static const uint8_t BO_DRONE_SLOT[3] = {ZN_DARK_DRONE, ZN_DEEP_PAD, ZN_SOFT_PAD};
-static const char *const BO_DRONE_NAME[3] = {"Dark", "Deep", "Soft"};
 #define BO_NNAT 6
 static const int8_t BO_NAT_STYLE[BO_NNAT] = {-1, FM_WATER_FIRE, FM_WATER_ICE, FM_WATER_BROOK, FM_WATER_TRICKLE, FM_WATER_DEEP};
 static const char *const BO_NAT_NAME[BO_NNAT] = {"Off", "Fire", "Lake Ice", "Brook", "Trickle", "Deep"};
@@ -771,7 +769,7 @@ SC_SMALL static void bo_enter(uint32_t seed, int16_t *kv)
         cd_tune(BO_MOOD_SCALE[m], BO_MOOD_KEY[m]);
     cd_range(BO_KLO, BO_KN);
     fm_part_patch(1, BO_TONE_SLOT[kv[BK_TONE] % BO_NTONE]);
-    fm_part_patch(2, BO_DRONE_SLOT[kv[BK_DRONET] % 3]);   /* the drone */
+    fm_part_patch(2, SC_PAD_SLOT[kv[BK_DRONET] % SC_NPADT]);   /* the drone */
     fm_part_patch(3, ZN_FURIN);                       /* a shooting star's chime */
     fm_part_patch(7, BO_BASS_SLOT[kv[BK_BASST] % 3]);   /* the bass drone */
     fm_part_release(7, 7000);
@@ -1000,7 +998,7 @@ SC_SMALL static void bo_knob(int i, int32_t e)
             fm_part_patch(7, BO_BASS_SLOT[bo.kv[i] % 3]);
             bo.bass.cents = 1e9f;                 /* (the new sound: the note again) */
         } else if (i == BK_DRONET)
-            fm_part_patch(2, BO_DRONE_SLOT[bo.kv[i] % 3]);
+            fm_part_patch(2, SC_PAD_SLOT[bo.kv[i] % SC_NPADT]);
         else if (i == BK_NATURE)
             bo_nature();
         else if (e)
@@ -1032,9 +1030,9 @@ SC_SMALL static void bo_knob(int i, int32_t e)
 
 SC_SMALL static void bo_knob_text(int i, char *name, char *val)
 {
-    static const char *const N[SC_NKNOB] = {"Mood", "Activity", "Instrument", "Cutoff", "Notes", "Drone", "Air", "Bass",
+    static const char *const N[SC_NKNOB] = {"Mood", "Activity", "Instrument", "Cutoff", "Notes", "Pad", "Air", "Bass",
                                             "Air Type", "Snowfall", "Echo", "Warmth", "Lights", "Gusts", "Phrases",
-                                            "Tide", 0, 0, 0, 0, "Bass Type", "Drone Type", "Rests", 0, "Nature",
+                                            "Tide", 0, 0, 0, 0, "Bass Type", "Pad Type", "Rests", 0, "Nature",
                                             "Nature Vol", 0, 0, 0, 0, 0, 0, "Animals", "Animal Vol", "Calls", 0};
     static const char *const AIR[4] = {"Soft", "Breeze", "Breeze", "Insects"};
     if (i < 0 || i >= SC_NKNOB || !N[i] || BO_KNOB[i][1] <= BO_KNOB[i][0]) {
@@ -1048,7 +1046,7 @@ SC_SMALL static void bo_knob_text(int i, char *name, char *val)
     case BK_AIRIS: copy_str(val, AIR[bo.kv[BK_AIRIS] & 3], 11); break;
     case BK_MELODY: copy_str(val, bo.kv[BK_MELODY] ? "Loops" : "Free", 11); break;
     case BK_BASST: copy_str(val, BO_BASS_NAME[bo.kv[i] % 3], 11); break;
-    case BK_DRONET: copy_str(val, BO_DRONE_NAME[bo.kv[i] % 3], 11); break;
+    case BK_DRONET: copy_str(val, SC_PAD_NAME[bo.kv[i] % SC_NPADT], 11); break;
     case BK_NATURE: copy_str(val, BO_NAT_NAME[bo.kv[i] % BO_NNAT], 11); break;
     case BK_BASS: if (!bo.kv[i]) { copy_str(val, "Off", 11); break; } itoa_u((uint32_t)bo.kv[i], val); break;
     case BK_RESTS: copy_str(val, bo.kv[i] ? "Off" : "On", 11); break;
