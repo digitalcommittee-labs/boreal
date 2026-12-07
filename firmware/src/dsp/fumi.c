@@ -1218,8 +1218,8 @@ static void render_block(int32_t *out, float gain)
     controls_block();
     render_voices();
     bed_control();
-    bed_render(mix[0], mix[1], fx_on ? fxb[0] : mix[0], fx_on ? fxb[1] : mix[1]);   /* (the animals: through a
-                                                                                       * scene's FX, as the notes) */
+    bed_render(fx_on ? fxb[0] : mix[0], fx_on ? fxb[1] : mix[1], fx_on ? fxb[0] : mix[0], fx_on ? fxb[1] : mix[1]);
+    /* (the textures and the animals: through a scene's FX, as the notes; the bass alone dry) */
     level_cur = lv1;
     for (k = 0; k < BLK; k++) {
         float ml, mr, wl, wr, l, r;
