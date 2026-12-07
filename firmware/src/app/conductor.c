@@ -546,8 +546,9 @@ static void cd_chord_mark(void)
             r += 1200.0f;
         while (r - 1200.0f >= lo)
             r -= 1200.0f;
+        int room = (int)fm_nvoices <= FM_NVOICE - 3 ? 4 : 0;   /* (a crowd: none; a voice taken fades out, no click) */
         for (g = 0; g < 4 && iv[g] >= 0; g++) {
-            if (fm_nvoices >= FM_NVOICE - 2)
+            if (n >= room)
                 break;
             fm_voice(CD_PLUCK + (cd.pluck_n++ & 15), 1, r + (float)iv[g], g ? 38 : 50, cd_pan(0.35f + 0.1f * (float)g), 2600);
             n++;
@@ -560,7 +561,7 @@ static void cd_chord_mark(void)
         int d = ((k % cd_nd()) + cd_nd()) % cd_nd();
         if (k < 0 || !(m >> d & 1))
             continue;
-        if (fm_nvoices >= FM_NVOICE - 2)
+        if ((int)fm_nvoices > FM_NVOICE - 3)
             break;
         fm_voice(CD_PLUCK + (cd.pluck_n++ & 15), 1, cd_cents(k), n ? 38 : 50, cd_pan(0.35f + 0.1f * (float)n), 2600);
         n++;

@@ -276,6 +276,7 @@ typedef struct {
     float yo_g, yo_m;                             /* 余韻: the release gain and its multiplier per sample */
     float g, dc, lvl;                             /* last block's gain (ramps), DC blocker, level for the lights */
     float lp1, lp2;                               /* its part's low pass, its own state */
+    float last_l, last_r;                         /* its last sample out (a steal hands it to the tail) */
     uint8_t down, live, vel;
     uint8_t part;                                 /* whose patch (part_t) */
     float pl, pr;                                 /* pan gains (1, 1 = center, as the instrument always is) */
@@ -441,7 +442,8 @@ static void pluck_part(int i, int id, float cents, float next_up, int fresh, int
     v->yo_m = 1.0f;
     v->down = 1;
     v->live = 1;
-    v->lp1 = v->lp2 = 0.0f;
+    if (fresh)
+        v->lp1 = v->lp2 = 0.0f;                    /* (the cutoff's state: a sounding voice's kept, no jump) */
     v->vel = (uint8_t)vel;
     v->part = (uint8_t)part;
     v->pl = v->pr = 1.0f;
@@ -598,6 +600,7 @@ static void note_off(int id)
 
 /* a scene note (fm_voice): its own voice, outside the instrument's held stack, mono and slide. Pan is
  * constant power, normalized so the center is unity (the instrument's level is unchanged) */
+static float steal_tail[2];                        /* a stolen voice's last sample, fading out (~5 ms): no click */
 static void voice_on(int id, int part, float cents, int vel, int pan, int dur_ms)
 {
     int i = find_voice(id);
@@ -605,6 +608,15 @@ static void voice_on(int id, int part, float cents, int vel, int pan, int dur_ms
     voice_t *v;
     if (i < 0)
         i = alloc_voice();
+#ifndef FM_NO_SMOOTH
+    if (vc[i].live) {                              /* a sounding voice taken (a steal, or its note again): where it
+                                                    * was fades out as the tail, the new note comes in from silence */
+        steal_tail[0] += vc[i].last_l;
+        steal_tail[1] += vc[i].last_r;
+        vc[i].last_l = vc[i].last_r = 0.0f;
+        vc[i].live = 0;
+    }
+#endif
     pluck_part(i, id, cents, cents + 100.0f, !vc[i].live, part, vel);
     v = &vc[i];
     v->pl = 1.41421356f * fm_sin_turns(0.25f - 0.25f * p);   /* cos */
@@ -1029,9 +1041,23 @@ static void render_voices(void)
             mix[1][k] += y * pr;
             if (fm_fabsf(y) > pk)
                 pk = fm_fabsf(y);
+            if (k == BLK - 1) {
+                v->last_l = y * pl;
+                v->last_r = y * pr;
+            }
         }
         v->g = g1;
         voice_level_for_lights(v, pk * 2.0f);
+    }
+    if (steal_tail[0] != 0.0f || steal_tail[1] != 0.0f) {   /* (the stolen voices' tail) */
+        for (k = 0; k < BLK; k++) {
+            mix[0][k] += steal_tail[0];
+            mix[1][k] += steal_tail[1];
+            steal_tail[0] *= 0.995f;
+            steal_tail[1] *= 0.995f;
+        }
+        if (fm_fabsf(steal_tail[0]) + fm_fabsf(steal_tail[1]) < 1e-7f)
+            steal_tail[0] = steal_tail[1] = 0.0f;
     }
     fm_nvoices = (uint8_t)nv;
 }
