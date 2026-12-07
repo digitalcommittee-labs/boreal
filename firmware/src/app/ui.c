@@ -112,6 +112,7 @@ static void knob_set(int p, int v);
 #include "scene.h"
 #include "../dsp/zen_patches.h"                 /* ZEN-1's own patch ids (ZN_SOFT_PAD ...) */
 #include "conductor.c"
+#include "textures.h"
 #include "scene_boreal.c"
 static const scene_t *const SCENES[] = {&SCENE_BOREAL};   /* (the Bench load test went:
                                                                                      * "jarring" between scenes; its slot 1 is free) */
@@ -1484,8 +1485,8 @@ static void amb_fade_tick(uint32_t dt)
  * 16..18, the shared settings SC_G0 + G_* */
 #define AMB_NP 5
 enum { AP_MAIN, AP_MIX, AP_SOUND, AP_NATURE, AP_ELEM };
-static const char *const AMB_PN[AMB_NP] = {"Main", "Mix", "Sound", "Nature", "Elements"};
-static const char *const AMB_PN_SHORT[AMB_NP] = {"Main", "Mix", "Snd", "Nat", "Elem"};
+static const char *const AMB_PN[AMB_NP] = {"Main", "Mix", "Sound", "Animals", "Elements"};
+static const char *const AMB_PN_SHORT[AMB_NP] = {"Main", "Mix", "Snd", "Anim", "Elem"};
 #define AMB_KEY_PAGE (SC_NPAGE + 4)                 /* (GLO's second, between Tempo and Chords) */
 /* the FX button's own pages (not among SELECT's): Space (the reverb, the delay), Color (chorus, tape, warmth, lo-fi) */
 #define AMB_FX_PAGE (SC_NPAGE + 2)
@@ -1497,7 +1498,7 @@ static const int8_t AMB_PK[AMB_NP][4] = {
                                                                        * Delay */
     {4, 5, 7, 6},                                                     /* Mix: Note, Pad, Bass, Texture */
     {2, 21, 20, 8},                                                   /* Sound: Note, Pad, Bass, Texture */
-    {24, 25, 32, 33},                                                 /* Nature: Nature, its volume, Animals, theirs */
+    {32, 33, 34, -1},                                                 /* Animals: which, their volume, how often */
     {SC_G0 + G_WINDRATE, SC_G0 + G_WINDFORCE, 1, 22},                 /* Elements: Wind, Gusts, Activity, Rests */
 };
 static int amb_npage(void) { return AMB_NP; }

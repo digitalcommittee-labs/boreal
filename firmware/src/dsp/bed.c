@@ -150,7 +150,9 @@ static void heads_set(head_t *l, head_t *r, int s)
 
 static void bed_style(int which, int style)
 {
-    if (which == BED_STREAM) {
+    if (which == FM_BED_TEX)
+        bed.style[which] = (uint8_t)(style < 0 || style >= FM_NTEX ? 0 : style);
+    else if (which == BED_STREAM) {
         bed.style[which] = (uint8_t)(style < 0 ? 0 : style >= FM_NWATER ? FM_WATER_NOISE : style);
         if (bed.style[which] == FM_WATER_BROOK)
             heads_set(&bed.hl, &bed.hr, ZN_S_BROOK);
@@ -581,12 +583,14 @@ static void frogs_render(float *ml, float *mr)
     }
 }
 
+#include "tex.c"
 /* add the beds to the mix (both sides), one block */
 #include "calls.c"
 static void bed_render(float *ml, float *mr, float *cl, float *cr)   /* (cl, cr: where the animals' calls go: a
                                                                       * scene's FX bus, else the mix) */
 {
     int k, i;
+    tex_render(ml, mr, bed.level[FM_BED_TEX], bed.style[FM_BED_TEX]);   /* (before the frogs: the marsh starts its own) */
     frogs_render(ml, mr);
     calls_render(cl, cr);
     float lw = bed.level[BED_WIND], ls = bed.level[BED_STREAM], lr = bed.level[BED_RAIN];

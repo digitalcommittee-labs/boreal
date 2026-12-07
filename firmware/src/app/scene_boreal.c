@@ -49,13 +49,13 @@ enum { BK_MOOD, BK_ACT, BK_TONE, BK_SPACE, BK_NOTES, BK_DRONE, BK_AIR, BK_BASS, 
        BK_ANIMAL = SC_EXT0 + 12, BK_ANIVOL, BK_CALLS };
 static const int16_t BO_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default */
     {0, 4, 1, 0}, {0, 100, 1, 30}, {0, BO_NTONE - 1, 1, 0}, {0, 100, 1, 100}, /* Mood, Activity, Instrument, Cutoff (open) */
-    {0, 100, 1, 50}, {0, 100, 1, 40}, {0, 100, 1, 25}, {0, 100, 1, 35},       /* Notes, Drone, Air, Bass */
-    {0, 3, 1, FM_AIR_BREEZE_SYNTH}, {0, 100, 1, 35}, {0, 100, 1, 50}, {0, 100, 1, 10},   /* Air Type, Snowfall,
+    {0, 100, 1, 50}, {0, 100, 1, 40}, {0, 100, 1, 50}, {0, 100, 1, 35},       /* Notes, Pad, Texture, Bass */
+    {0, SC_NTEX - 1, 1, 1}, {0, 100, 1, 35}, {0, 100, 1, 50}, {0, 100, 1, 10},   /* Air Type, Snowfall,
                                                                                * Echo, Warmth */
     {0, 100, 1, 55}, {0, 100, 1, 30}, {0, 1, 1, 0}, {0, 100, 1, 50},          /* Lights, Gusts, Phrases, Tide */
     {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (the Key page: the glue's) */
     {0, BO_NBASS - 1, 1, 0}, {0, SC_NPADT - 1, 1, 0}, {0, 1, 1, 0}, {0, 0, 0, 0},   /* Sound: Bass (Sub), Pad (Dark), Rests (On) */
-    {0, 5, 1, 2}, {0, 100, 1, 40}, {0, 0, 0, 0}, {0, 0, 0, 0},                /* Wild: Nature (Lake Ice), Nature Vol */
+    {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (the nature: now among the textures) */
     {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (no Pad page) */
     {0, SC_NAN - 1, 1, SC_AN_OWL}, {0, 100, 1, 45}, {0, 100, 1, 30}, {0, 0, 0, 0},   /* Fauna: Animals, Animal Vol,
                                                                                * Calls */
@@ -63,9 +63,6 @@ static const int16_t BO_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default */
 static const uint8_t BO_BASS_SLOT[BO_NBASS] = {ZN_SUB_BASS, ZN_REESE_BASS, ZN_SAW_BASS, ZN_SQUARE_BASS, ZN_FUZZ_BASS,
                                                ZN_ORGAN_BASS, ZN_RUMBLE_BASS};
 static const char *const BO_BASS_NAME[BO_NBASS] = {"Sub", "Reese", "Saw", "Square", "Fuzz", "Organ", "Rumble"};
-#define BO_NNAT 6
-static const int8_t BO_NAT_STYLE[BO_NNAT] = {-1, FM_WATER_FIRE, FM_WATER_ICE, FM_WATER_BROOK, FM_WATER_TRICKLE, FM_WATER_DEEP};
-static const char *const BO_NAT_NAME[BO_NNAT] = {"Off", "Fire", "Lake Ice", "Brook", "Trickle", "Deep"};
 #define BO_ID_BASS (FM_VOICE_ID + 56)           /* the bass drone: + 56, 57 (one fading as the other comes in) */
 #define BO_NMOOD 5
 static const char *const BO_MOOD_NAME[BO_NMOOD] = {"Natural", "First Snow", "Aurora", "Storm", "Polar Night"};
@@ -73,7 +70,7 @@ static const float BO_MOOD_NIGHT[BO_NMOOD] = {-1.0f, 0.1f, 0.45f, 0.35f, 0.5f};
 static const int8_t BO_MOOD_SCALE[BO_NMOOD] = {-1, SC_YO, SC_MINYO, SC_IN, SC_IN};
 static const float BO_MOOD_KEY[BO_NMOOD] = {0.0f, 0.0f, 0.0f, -200.0f, -500.0f};
 static const sc_set_t BO_MOODS[BO_NMOOD][10] = {
-    {{BK_ACT, 30}, {BK_NOTES, 50}, {BK_DRONE, 40}, {BK_AIR, 25}, {BK_ACT, 30}, {BK_SNOW, 35}, {BK_LIGHTS, 55},
+    {{BK_ACT, 30}, {BK_NOTES, 50}, {BK_DRONE, 40}, {BK_AIR, 50}, {BK_ACT, 30}, {BK_SNOW, 35}, {BK_LIGHTS, 55},
      {BK_GUSTS, 30}, {BK_ECHO, 50}, {BK_DEPTH, 10}},
     {{BK_ACT, 35}, {BK_NOTES, 55}, {BK_DRONE, 30}, {BK_AIR, 20}, {BK_ACT, 35}, {BK_SNOW, 50}, {BK_LIGHTS, 20},
      {BK_GUSTS, 15}, {BK_ECHO, 45}, {BK_DEPTH, 5}},  /* (the first snow at dusk: gentle, a last blue in the sky) */
@@ -661,16 +658,9 @@ static void bo_draw(void)
 }
 
 /* -------------------------------------------------------------------------------------------- the sound --- */
-static void bo_nature(void)                     /* the Wild page's sound: one of the stream bed's, at its level */
+static void bo_nature(void)                     /* the Texture (the Sound page's) at its volume (the Mix page's) */
 {
-    int st = BO_NAT_STYLE[bo.kv[BK_NATURE] % BO_NNAT];
-    if (st < 0 || !bo.kv[BK_NATVOL] || cd_stopped) {   /* (off; or PLAY stopped: silent) */
-        fm_bed(FM_BED_STREAM, 0);
-        return;
-    }
-    fm_bed_style(FM_BED_STREAM, st);
-    fm_bed_mod(FM_BED_STREAM, 30);
-    fm_bed(FM_BED_STREAM, bo.kv[BK_NATVOL]);
+    sc_tex_apply(bo.kv[BK_AIRIS], bo.kv[BK_AIR], cd_stopped);
 }
 /* the bass drone: the chord's root, low (41..73 Hz: under everything; the FM-1's speaker hears only Growl's upper
  * partials, a sound system or headphones the rest); when the chord or the key moves, the new note comes in as the
@@ -706,7 +696,6 @@ static void bo_mix_levels(void)
     fm_part_level(4, 0);                              /* (no pad) */
     fm_part_level(7, bo.kv[BK_BASS]);
     cd_drone_level(bo.kv[BK_DRONE]);
-    fm_bed(FM_BED_WIND, cd_stopped ? 0 : bo.kv[BK_AIR]);
 }
 static void bo_depth_send(void)
 {
@@ -789,8 +778,6 @@ SC_SMALL static void bo_enter(uint32_t seed, int16_t *kv)
     cd_pad_set(0, 0, 1);                              /* (no pad) */
     cd.no_rests = kv[BK_RESTS] == 1;
     fm_tape(PROJ_G(G_TAPE));                          /* (the FX's Tape) */
-    fm_bed_style(FM_BED_WIND, kv[BK_AIRIS]);
-    fm_bed(FM_BED_RAIN, 0);
     bo_nature();
     bo.owl_next = 30.0f + 40.0f * sc_frand();
     bo.wind_sent = -1;
@@ -914,7 +901,7 @@ static void bo_step(uint32_t dt_ms)
     cd_light(bo.night < 0.1f || bo.night > 0.9f ? SC_YO : SC_MINYO);
     bo_bass_step();
     if (bo.kv[BK_ANIMAL] && bo.kv[BK_CALLS] && (bo.owl_next -= dt) <= 0.0f) {   /* an animal, far off, now and then */
-        bo.owl_next = sc_animal_wait(100);         /* (the calls: as often as they go, at random) */
+        bo.owl_next = sc_animal_wait(bo.kv[BK_CALLS]);   /* (the Animals page's Calls: how often, at random) */
         if (!cd_stopped && sc_animal_call(bo.kv[BK_ANIMAL], bo.kv[BK_ANIVOL]) >= 0)
             bo.owls++;
     }
@@ -1002,22 +989,20 @@ SC_SMALL static void bo_knob(int i, int32_t e)
         cd.no_rests = bo.kv[BK_RESTS] == 1;
         return;
     }
-    if (i == BK_BASST || i == BK_DRONET || i == BK_NATURE || i == BK_ANIMAL) {   /* (lists: round) */
+    if (i == BK_BASST || i == BK_DRONET || i == BK_ANIMAL) {   /* (lists: round) */
         sc_knob_wrap(&bo.kv[i], e, BO_KNOB[i][0], BO_KNOB[i][1]);
         if (i == BK_BASST) {
             fm_part_patch(7, BO_BASS_SLOT[bo.kv[i] % BO_NBASS]);
             bo.bass.cents = 1e9f;                 /* (the new sound: the note again) */
         } else if (i == BK_DRONET)
             fm_part_patch(2, SC_PAD_SLOT[bo.kv[i] % SC_NPADT]);
-        else if (i == BK_NATURE)
-            bo_nature();
         else if (e)
             bo.owl_next = 2.0f;                   /* (a new animal: heard soon) */
         return;
     }
-    if (i == BK_AIRIS) {
-        sc_air_wrap(&bo.kv[i], e);
-        fm_bed_style(FM_BED_WIND, bo.kv[i]);
+    if (i == BK_AIRIS) {                          /* (the Texture: a list, round) */
+        sc_knob_wrap(&bo.kv[i], e, BO_KNOB[i][0], BO_KNOB[i][1]);
+        bo_nature();
         return;
     }
     if (i == BK_TONE || i == BK_MELODY)
@@ -1032,8 +1017,8 @@ SC_SMALL static void bo_knob(int i, int32_t e)
     case BK_MELODY: cd_melody(bo.kv[BK_MELODY] == 1); break;
     case BK_ARC: cd_arc_amount((float)bo.kv[BK_ARC] * 0.01f); break;
     case BK_DEPTH: bo_depth_send(); break;
-    case BK_NOTES: case BK_DRONE: case BK_AIR: case BK_BASS: bo_mix_levels(); break;
-    case BK_NATVOL: bo_nature(); break;
+    case BK_NOTES: case BK_DRONE: case BK_BASS: bo_mix_levels(); break;
+    case BK_AIR: bo_nature(); break;
     default: break;
     }
 }
@@ -1044,7 +1029,6 @@ SC_SMALL static void bo_knob_text(int i, char *name, char *val)
                                             "Texture", "Snowfall", "Echo", "Warmth", "Lights", "Gusts", "Phrases",
                                             "Tide", 0, 0, 0, 0, "Bass", "Pad", "Rests", 0, "Nature",
                                             "Nature Vol", 0, 0, 0, 0, 0, 0, "Animals", "Animal Vol", "Calls", 0};
-    static const char *const AIR[4] = {"Soft", "Breeze", "Breeze", "Insects"};
     if (i < 0 || i >= SC_NKNOB || !N[i] || BO_KNOB[i][1] <= BO_KNOB[i][0]) {
         name[0] = val[0] = 0;
         return;
@@ -1053,11 +1037,10 @@ SC_SMALL static void bo_knob_text(int i, char *name, char *val)
     switch (i) {
     case BK_MOOD: copy_str(val, BO_MOOD_NAME[sc_mood_base(bo.kv[BK_MOOD], BO_NMOOD)], 11); break;
     case BK_TONE: copy_str(val, BO_TONE_NAME[bo.kv[BK_TONE] % BO_NTONE], 11); break;
-    case BK_AIRIS: copy_str(val, AIR[bo.kv[BK_AIRIS] & 3], 11); break;
+    case BK_AIRIS: copy_str(val, SC_TEX[bo.kv[BK_AIRIS] % SC_NTEX].name, 11); break;
     case BK_MELODY: copy_str(val, bo.kv[BK_MELODY] ? "Loops" : "Free", 11); break;
     case BK_BASST: copy_str(val, BO_BASS_NAME[bo.kv[i] % BO_NBASS], 11); break;
     case BK_DRONET: copy_str(val, SC_PAD_NAME[bo.kv[i] % SC_NPADT], 11); break;
-    case BK_NATURE: copy_str(val, BO_NAT_NAME[bo.kv[i] % BO_NNAT], 11); break;
     case BK_BASS: if (!bo.kv[i]) { copy_str(val, "Off", 11); break; } itoa_u((uint32_t)bo.kv[i], val); break;
     case BK_RESTS: copy_str(val, bo.kv[i] ? "Off" : "On", 11); break;
     case BK_ANIMAL: copy_str(val, SC_AN_NAME[bo.kv[i] % SC_NAN], 11); break;

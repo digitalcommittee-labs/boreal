@@ -110,7 +110,9 @@ void fm_voice_glide(int id, float cents, int ms);   /* a sounding scene note mov
                                                      * there (within 1 % of the way) in about ms */
 /* the nature beds (bed.c): level 0..100 glides in about a second; the amount (0..100) is the scene's: wind
  * gusts, the stream's rush, how hard it rains */
-enum { FM_BED_WIND, FM_BED_STREAM, FM_BED_RAIN, FM_NBED };
+enum { FM_BED_WIND, FM_BED_STREAM, FM_BED_RAIN, FM_BED_TEX, FM_NBED };
+enum { FM_TEX_NONE, FM_TEX_THUNDER, FM_TEX_WAVES, FM_TEX_BIRDS, FM_TEX_FROGS, FM_TEX_CITY, FM_TEX_VINYL, FM_TEX_STATIC,
+       FM_TEX_RUMBLE, FM_TEX_DRIPS, FM_TEX_CRICKETS, FM_NTEX };   /* FM_BED_TEX's styles: the textures' own sounds (tex.c) */
 void fm_bed(int which, int pct);
 void fm_bed_mod(int which, int pct);
 void fm_bed_style(int which, int style);          /* FM_BED_STREAM: FM_WATER_*; FM_BED_WIND: FM_AIR_* */

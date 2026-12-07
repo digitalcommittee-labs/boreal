@@ -7,15 +7,15 @@ expect knob1 30
 expect knob9 35
 expect textfit 0
 expect flakes >5
-# five pages: Main, Mix, Sound, Nature, Elements (Key: GLO's) (as made: Bass 35 Sub, Lake Ice, Cutoff open)
+# five pages: Main, Mix, Sound, Animals, Elements (Key: GLO's) (as made: Bass 35 Sub, the Winter texture, Cutoff open)
 expect npage 5
 expect knob3 100
 expect knob7 35
 expect knob20 0
 expect knob21 0
 expect knob22 0
-expect knob24 2
-expect knob25 40
+expect knob8 1
+expect knob6 50
 wav boreal_natural.wav
 wait 60000
 wavstop
@@ -62,35 +62,51 @@ wav boreal_growl.wav
 wait 40000
 wavstop
 shot boreal_elements.png
-# the Nature page (the bar shown where it was, then one back): Fire, louder; the loon, its own volume
+# the Sound page's Texture: Fire (CC 31); the Animals page: the loon, its own volume, often
+midi B0 1F 1D
+wait 200
+expect knob8 5
+expect page 2
 spin SELECT 1
 wait 250
-spin SELECT -1
-wait 250
 expect page 3
-spin K1 -1
-expect knob24 1
-spin K2 20
-expect knob25 60
-spin K3 1
+spin K1 1
 expect knob32 2
-spin K4 20
+spin K2 20
 expect knob33 65
+spin K3 70
+expect knob34 100
 wav boreal_fire.wav
 wait 60000
 wavstop
 expect owls2 >0
-shot boreal_naturepage.png
-# CC 20..39: the pages' knobs in order (30 the Sound page's Bass, 32 the Nature page's Nature)
+shot boreal_animalspage.png
+# CC 20..39: the pages' knobs in order (30 the Sound page's Bass, 31 its Texture: City, Vinyl, Ocean)
 midi B0 1E 00
-midi B0 20 7F
+midi B0 1F 50
 wait 200
 expect knob20 0
-expect knob24 5
-midi B0 20 30
+expect knob8 14
+wav boreal_city.wav
+wait 20000
+wavstop
+midi B0 1F 5D
 wait 200
-expect knob24 2
+expect knob8 16
+wav boreal_vinyl.wav
+wait 20000
+wavstop
+midi B0 1F 3D
+wait 200
+expect knob8 11
+wav boreal_ocean.wav
+wait 30000
+wavstop
 # windy: often, strong gusts open the pad's Cutoff (lowered)
+spin SELECT 1
+wait 250
+spin SELECT 1
+wait 250
 spin SELECT 1
 wait 250
 expect page 4

@@ -47,10 +47,10 @@ expect knob2 0
 midi B0 1A 00
 wait 100
 expect knob7 0
-# CC 33: Nature Vol (the Nature page's second): knob 25
+# CC 33: Animal Vol (the Animals page's second): knob 33
 midi B0 21 7F
 wait 100
-expect knob25 100
+expect knob33 100
 # CC 40: the reverb's type (the FX button's first page, its first: six, 0..127 evenly)
 midi B0 28 7F
 wait 100
