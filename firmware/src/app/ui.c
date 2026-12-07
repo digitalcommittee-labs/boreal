@@ -798,7 +798,10 @@ static struct {
     uint32_t batt_t, batt_warn_t, batt_icon_until;   /* the battery looked at; the last warning; its icon shown till */
     uint8_t batt_low;                   /* 1 under ~15 %, 2 under ~5 % (warnings, once calibrated) */
     float save_lvl;                     /* 1 .. 0 .. 1 */
-    uint8_t sleep, asleep;              /* the sleep timer (AMB_SLEEP_MIN[]); run out: all dark and quiet */
+    uint8_t sleep, asleep;              /* the sleep timer (AMB_SLEEP_MIN[]); run out: all dark and quiet (gone:
+                                         * always off) */
+    uint8_t stop_seen;                  /* (PLAY's Stop as last seen: a full journal's sector erased in it) */
+    uint32_t stop_ms;
     uint32_t sleep_end;                 /* when its fade begins */
     float sleep_f;                      /* the sound's level for it, 1 .. 0 */
     uint8_t page;                       /* the knobs' page: 0 the scene's, 1 MIX, 2 MORE, 3 DRIFT */
@@ -828,7 +831,7 @@ static int amb_leds(void)
         plat_leds(0, 0);
         return 1;
     }
-    db = (1u << B_FX) | (1u << B_SEL) | (1u << B_ENV) | (1u << B_SEQ) | (1u << B_GLO) | (1u << B_EDIT) | (1u << B_PLAY) |
+    db = (1u << B_FX) | (1u << B_SEL) | (1u << B_ENV) | (1u << B_GLO) | (1u << B_EDIT) | (1u << B_PLAY) |
          (1u << B_SAVE) | (1u << B_HOME) |
          (1u << B_OCTDN) | (1u << B_OCTUP) | (ZN_HUD ? 1u << B_REC : 0u);   /* (REC: the testing builds'
                                                        * readout) */
@@ -836,8 +839,6 @@ static int amb_leds(void)
         dk |= 1u << WHITE_K[i];
     for (i = 0; i < FM_NBLACK; i++)
         dk |= 1u << BLACK_K[i];
-    if (amb.sleep)
-        b |= 1u << B_SEQ;                          /* (the sleep timer running: bright) */
     if (proj.midi_out)                             /* (LFO: MIDI out; lit while on, else dark) */
         b |= 1u << B_LFO;
     plat_leds_dim(db & ~b, dk & ~k);
@@ -1408,8 +1409,19 @@ static void amb_save_tick(uint32_t now, uint32_t dt)
     }
     if (!ui.dirty)
         amb.scene_save = 0;
-    if (ui.dirty && !amb.save_at && now - amb.act_t > (project_save_quick() ? AMB_AUTOSAVE_QUICK_MS : AMB_AUTOSAVE_MS))
-        amb_quiet_save(0);
+    if (cd_stopped && !amb.stop_seen)              /* (when the music stopped: a full journal's sector erased then) */
+        amb.stop_ms = now;
+    amb.stop_seen = cd_stopped;
+    if (ui.dirty && !amb.save_at && now - amb.act_t > AMB_AUTOSAVE_QUICK_MS) {
+        if (project_save_quick())                  /* the journal: no pause */
+            amb_quiet_save(0);
+        else if (cd_stopped && now - amb.stop_ms > 3000u) {   /* full: a sector erased while all is silent (stopped,
+                                                    * faded out), then the journal again; never a pause while it
+                                                    * plays (SAVE held still saves at once, with a breath) */
+            project_reclaim();
+            amb_quiet_save(0);
+        }
+    }
     else if (amb.scene_save && !amb.save_at && project_save_quick() && now - amb.act_t > AMB_SCENE_SAVE_MS)
         amb_quiet_save(0);                         /* the scene, soon: a power-off now still starts in it (no pause:
                                                     * the journal only; else the save above, as ever) */
@@ -1499,7 +1511,8 @@ static const int8_t AMB_PK[AMB_NP][4] = {
     {4, 5, 7, 6},                                                     /* Mix: Note, Pad, Bass, Texture */
     {2, 21, 20, 8},                                                   /* Sound: Note, Pad, Bass, Texture */
     {32, 33, 34, -1},                                                 /* Animals: which, their volume, how often */
-    {SC_G0 + G_WINDRATE, SC_G0 + G_WINDFORCE, 1, 22},                 /* Elements: Wind, Gusts, Activity, Rests */
+    {SC_G0 + G_WINDRATE, SC_G0 + G_WINDFORCE, 9, 23},                 /* Elements: Wind, Gusts, Snow (the notes with
+                                                                       * it), Stars */
 };
 static int amb_npage(void) { return AMB_NP; }
 static int amb_knob_at(int p)                     /* knob place p (a page x 4 + its knob): the knob (-1 none) */
@@ -1612,11 +1625,6 @@ static void amb_button(int b)                      /* on release, unless the pre
             amb.touched = -1;
             amb.touch_until = plat_ms() + 3000u;
         }
-        break;
-    case B_SEQ:                                    /* the sleep timer: the next time, from now (8 h: OFF) */
-        amb.sleep = (uint8_t)((amb.sleep + 1) % AMB_NSLEEP);
-        amb.sleep_end = plat_ms() + (uint32_t)AMB_SLEEP_MIN[amb.sleep] * 60000u;
-        say("SLEEP", AMB_SLEEP_NAME[amb.sleep]);
         break;
     case B_PLAY:                                   /* Play / Stop: the music (the picture stays; its nature,
                                                     * its animals go on) */
@@ -1868,8 +1876,8 @@ static void amb_midi_in(void)
                 k = amb_knob_at(pg * 4 + c % 4);
             if (k >= 0)
                 amb_mi.cc[k] = (int16_t)v;
-        } else if (st == 0xB0u && n == 1u)
-            amb_mi.cc[1] = (int16_t)v;
+        } else if (st == 0xB0u && n == 1u)          /* (CC 1: Snow, and so the notes) */
+            amb_mi.cc[9] = (int16_t)v;
         else if (st == 0xC0u && NSCENES > 1) {     /* a program: that scene, as PRESETS would (at once) */
             amb.pre_to = (int8_t)(n % (uint32_t)NSCENES);
             amb.pre_at = plat_ms() - AMB_PRESET_MS;

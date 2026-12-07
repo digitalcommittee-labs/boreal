@@ -523,6 +523,8 @@ static int expect(const char *what, const char *val)
     int got;
     if (!strcmp(what, "view"))
         got = ui.view;
+    else if (!strcmp(what, "quick"))           /* the journal has a slot left (a save with no pause) */
+        got = (long)project_save_quick();
     else if (!strcmp(what, "dirty"))
         got = ui.dirty;
     else if (!strcmp(what, "mode"))               /* 0 the instrument, 1 ambient */
@@ -746,6 +748,10 @@ static int expect(const char *what, const char *val)
         got = cd.pad_on ? cd.pad_n : 0;
     else if (!strcmp(what, "droneon"))
         got = cd.drone_on;
+    else if (!strcmp(what, "dlyfb")) {
+        extern int fm_dly_fb_pct(void);
+        got = fm_dly_fb_pct();
+    }
     else if (!strcmp(what, "norests"))
         got = cd.no_rests;
     else if (!strcmp(what, "pstep"))            /* a progression's chord now (its place), its root (a degree) */

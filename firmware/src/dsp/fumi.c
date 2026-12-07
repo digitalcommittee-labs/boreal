@@ -1205,6 +1205,9 @@ static inline float tone(int c, float m)
     return m;
 }
 
+#ifdef OM_HOST
+int fm_dly_fb_pct(void) { return (int)(dy_fb / 0.9f * 100.0f + 0.5f); }   /* (the tests: the feedback now) */
+#endif
 uint32_t fm_heals;                               /* times a block came out not a number and the effects were cleared */
 static void render_block(int32_t *out, float gain)
 {

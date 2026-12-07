@@ -1,0 +1,11 @@
+# the northern lights on the delay: a quiet sky lifts the feedback a little, a surge (white keys) much more, then back
+wait 2500
+expect dlyfb <50
+tapkey 60
+tapkey 64
+tapkey 67
+tapkey 72
+wait 1500
+expect dlyfb >55
+wait 40000
+expect dlyfb <50

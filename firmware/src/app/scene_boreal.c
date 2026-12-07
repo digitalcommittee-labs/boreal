@@ -45,7 +45,7 @@ enum { BO_SKY = 0, BO_GRN = 64, BO_VIO = 80, BO_STW = 88, BO_SHOOT = 94, BO_MTN 
 #define BO_NBASS 7                             /* the Sound page's basses */
 enum { BK_MOOD, BK_ACT, BK_TONE, BK_SPACE, BK_NOTES, BK_DRONE, BK_AIR, BK_BASS, BK_AIRIS, BK_SNOW, BK_ECHO,
        BK_DEPTH, BK_LIGHTS, BK_GUSTS, BK_MELODY, BK_ARC,
-       BK_BASST = SC_EXT0, BK_DRONET, BK_RESTS, BK_SND4, BK_NATURE, BK_NATVOL, BK_WILD3, BK_WILD4,
+       BK_BASST = SC_EXT0, BK_DRONET, BK_RESTS, BK_STARS, BK_NATURE, BK_NATVOL, BK_WILD3, BK_WILD4,
        BK_ANIMAL = SC_EXT0 + 12, BK_ANIVOL, BK_CALLS };
 static const int16_t BO_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default */
     {0, 4, 1, 0}, {0, 100, 1, 30}, {0, BO_NTONE - 1, 1, 0}, {0, 100, 1, 100}, /* Mood, Activity, Instrument, Cutoff (open) */
@@ -54,7 +54,7 @@ static const int16_t BO_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default */
                                                                                * Echo, Warmth */
     {0, 100, 1, 55}, {0, 100, 1, 30}, {0, 1, 1, 0}, {0, 100, 1, 50},          /* Lights, Gusts, Phrases, Tide */
     {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (the Key page: the glue's) */
-    {0, BO_NBASS - 1, 1, 0}, {0, SC_NPADT - 1, 1, 0}, {0, 1, 1, 0}, {0, 0, 0, 0},   /* Sound: Bass (Sub), Pad (Dark), Rests (On) */
+    {0, BO_NBASS - 1, 1, 0}, {0, SC_NPADT - 1, 1, 0}, {0, 1, 1, 0}, {0, 100, 1, 50},   /* Sound: Bass (Sub), Pad (Dark), Rests (On) */
     {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (the nature: now among the textures) */
     {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (no Pad page) */
     {0, SC_NAN - 1, 1, SC_AN_OWL}, {0, 100, 1, 45}, {0, 100, 1, 30}, {0, 0, 0, 0},   /* Fauna: Animals, Animal Vol,
@@ -125,6 +125,7 @@ static struct {
         float x, y, vx, vy, t;                  /* a shooting star: its head, velocity, age (s); t < 0: none */
     } star;
     int stop_seen;                              /* (PLAY's Stop as last seen: its nature and air follow it) */
+    int fb_sent;                                /* the delay's feedback as last sent (the lights raising it) */
     int depth_sent, wind_sent, swell_n;
     uint32_t landed, surges, gusts, stars, keys, swells, owls, basses;
     float owl_next;
@@ -738,7 +739,8 @@ SC_SMALL static void bo_enter(uint32_t seed, int16_t *kv)
     bo.snow = (float)kv[BK_SNOW] * 0.01f;
     bo.cloud = fm_clampf((bo.snow - 0.55f) * 2.2f, 0.0f, 1.0f);
     bo.star.t = -1.0f;
-    bo.star_next = 40.0f + 60.0f * (float)(seed % 64u) / 64.0f;
+    bo.star_next = 5.0f + 25.0f * (float)(seed % 64u) / 64.0f;
+    bo.fb_sent = -1;
     bo.gust_next = 20.0f;
     bo.gust_dir = 1.0f;
     bo.surge_next = 12.0f;
@@ -754,6 +756,7 @@ SC_SMALL static void bo_enter(uint32_t seed, int16_t *kv)
     }
     r8_dark(BO_DARK);
     cd_init(seed);
+    kv[BK_ACT] = kv[BK_SNOW];                         /* (one knob: Snow, the notes with it) */
     cd_activity((float)kv[BK_ACT] * 0.01f);
     cd_echo_amount((float)kv[BK_ECHO] * 0.01f);
     cd_change_mode(1);
@@ -878,9 +881,11 @@ static void bo_step(uint32_t dt_ms)
             bo.star.y += bo.star.vy * dt;
             if (bo.star.t > 0.8f)
                 bo.star.t = -1.0f;
-        } else if ((bo.star_next -= dt) <= 0.0f) {
-            bo.star_next = 70.0f + 110.0f * sc_frand();
-            if (bo.cloud < 0.3f && bo.depth > 0.3f) {
+        } else if ((bo.star_next -= dt) <= 0.0f) {   /* (as often as the Elements page's Stars: 0 none, 50 about a
+                                                    * minute apart, 100 every few seconds; never through a storm) */
+            float st = (float)bo.kv[BK_STARS] * 0.01f;
+            bo.star_next = (4.0f + 150.0f * (1.0f - st) * (1.0f - st)) * (0.6f + 0.8f * sc_frand());
+            if (st > 0.0f && bo.cloud < 0.3f) {
                 bo.star.t = 0.0f;
                 bo.star.x = 30.0f + 180.0f * sc_frand();
                 bo.star.y = 8.0f + 40.0f * sc_frand();
@@ -890,6 +895,16 @@ static void bo_step(uint32_t dt_ms)
                 if (!cd_quiet())
                     cd_chime(bo.star.x / 240.0f, 2 + (int)(sc_rnd() % 2u), 0.55f);
             }
+        }
+    }
+    {   /* the northern lights on the delay: the brighter they are, the longer its echoes ring (its feedback raised
+         * from the FX page's toward 90 %; a quiet sky: a few points, a surge: much more) */
+        int base = PROJ_G(G_DLYFB), fb = base + (int)((float)(90 - base) * fm_clampf((bo.aur - 0.3f) * 0.7f, 0.0f, 1.0f) + 0.5f);
+        if (fb < base)
+            fb = base;
+        if (fb / 2 != bo.fb_sent / 2) {
+            fm_fx(FX_DLY_FB, fb);
+            bo.fb_sent = fb;
         }
     }
     cd_step(dt_ms);
@@ -1012,6 +1027,14 @@ SC_SMALL static void bo_knob(int i, int32_t e)
     switch (i) {
     case BK_SPACE: sc_pad_cutoff(bo.kv[i], bo.gust); break;   /* (the pad's Cutoff, the wind opening it) */
     case BK_ACT: cd_activity((float)bo.kv[BK_ACT] * 0.01f); break;
+    case BK_STARS:                                    /* (more stars: the next one sooner) */
+        if (bo.star_next > 4.0f + 150.0f * (1.0f - (float)bo.kv[i] * 0.01f) * (1.0f - (float)bo.kv[i] * 0.01f))
+            bo.star_next = 1.0f + 3.0f * sc_frand();
+        break;
+    case BK_SNOW:                                     /* (Snow: the snowfall and, with it, how many notes) */
+        bo.kv[BK_ACT] = bo.kv[BK_SNOW];
+        cd_activity((float)bo.kv[BK_ACT] * 0.01f);
+        break;
     case BK_TONE: fm_part_patch(1, BO_TONE_SLOT[bo.kv[BK_TONE] % BO_NTONE]); break;
     case BK_ECHO: cd_echo_amount((float)bo.kv[BK_ECHO] * 0.01f); break;
     case BK_MELODY: cd_melody(bo.kv[BK_MELODY] == 1); break;
@@ -1026,8 +1049,8 @@ SC_SMALL static void bo_knob(int i, int32_t e)
 SC_SMALL static void bo_knob_text(int i, char *name, char *val)
 {
     static const char *const N[SC_NKNOB] = {"Mood", "Activity", "Note", "Cutoff", "Note", "Pad", "Texture", "Bass",
-                                            "Texture", "Snowfall", "Echo", "Warmth", "Lights", "Gusts", "Phrases",
-                                            "Tide", 0, 0, 0, 0, "Bass", "Pad", "Rests", 0, "Nature",
+                                            "Texture", "Snow", "Echo", "Warmth", "Lights", "Gusts", "Phrases",
+                                            "Tide", 0, 0, 0, 0, "Bass", "Pad", "Rests", "Stars", "Nature",
                                             "Nature Vol", 0, 0, 0, 0, 0, 0, "Animals", "Animal Vol", "Calls", 0};
     if (i < 0 || i >= SC_NKNOB || !N[i] || BO_KNOB[i][1] <= BO_KNOB[i][0]) {
         name[0] = val[0] = 0;
