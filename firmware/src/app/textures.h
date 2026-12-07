@@ -41,7 +41,7 @@ static const sc_tex_t SC_TEX[SC_NTEX] = {
 static void sc_tex_apply(int t, int vol, int stopped)
 {
     const sc_tex_t *x = &SC_TEX[t < 0 || t >= SC_NTEX ? 0 : t];
-    int v = stopped ? 0 : vol;
+    int v = stopped ? 0 : vol / 2;                 /* (half: the textures under the music, subtle) */
     if (x->air >= 0)
         fm_bed_style(FM_BED_WIND, x->air);
     fm_bed(FM_BED_WIND, x->air >= 0 ? x->air_l * v / 100 : 0);
