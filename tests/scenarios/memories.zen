@@ -1,0 +1,71 @@
+# the memories: PRESETS shows one (its name), 0.6 s after the last click it comes in: the levels glide there
+# (4 s), the sounds change at once, the key and the chords on the next bar; REC held keeps the ambiance in the one
+# shown, across a reboot; a MIDI program picks one; ARP the drift
+wait 2400
+expect memcur 0
+expect knob3 100
+# 3 Feu de camp: Rhodes, Fireside, Bowed, G major at 76, Cutoff 75
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 300
+expect memcur 0
+wait 600
+expect memcur 3
+expect knob2 2
+expect knob8 18
+expect knob21 10
+wait 1000
+expect knob3 <100
+expect knob3 >75
+wait 4000
+expect knob3 75
+expect ptempo 76
+expect g1 60
+expect pkey 8
+expect seq0 8
+wav memories.wav
+# a tweak, kept in memory 3 (REC held), then memory 5, then 3 again: the tweak is there
+spin K1 -10
+wait 100
+expect knob3 65
+press REC
+wait 1200
+release REC
+wait 100
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 1000
+expect memcur 5
+wait 4500
+expect knob3 55
+expect pkey 1
+expect ptempo 60
+midi C0 02 00
+wait 5000
+expect memcur 3
+expect knob3 65
+tap SAVE
+wait 2500
+reboot
+wait 2400
+expect memcur 3
+expect knob3 65
+midi C0 04 00
+wait 5000
+expect memcur 5
+expect knob3 55
+midi C0 02 00
+wait 5000
+expect knob3 65
+wavstop
+expect peak_db_max <0
+# the drift: on (ARP lit), the ambiance moving by itself; off
+tap ARP
+wait 300
+expect drift 1
+expect ledARP 2
+tap ARP
+wait 300
+expect drift 0

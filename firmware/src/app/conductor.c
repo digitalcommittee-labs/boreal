@@ -154,6 +154,8 @@ static struct {
     int prog_was;                          /* the progression last seen (a new one starts from its first chord) */
     int no_rests;                          /* the Pad page's Rests Off: the notes never rest */
     uint32_t tk;                           /* the clock: ticks since the scene began (960 a beat, four beats a bar) */
+    uint32_t seq_bar0;                     /* the bar the Chords page's chords count from (a memory's new chords start
+                                            * at 1 on the bar they came in: ui.c amb_mem) */
     float tk_frac;
     float ext_bpm;                         /* a MIDI clock's tempo, while one comes in (0: none) */
     uint32_t ext_last, ext_t0, ext_ticks;  /* its last tick (ms), when its beat began, ticks counted */
@@ -1461,6 +1463,9 @@ static void cd_step(uint32_t dt_ms)
         if (n) {
             uint32_t tot = 0, b = (uint32_t)(cd.tk / (4u * CD_PPQ));
             int i;
+            if (b < cd.seq_bar0)                  /* (the clock started again: from its first bar) */
+                cd.seq_bar0 = 0;
+            b -= cd.seq_bar0;
             for (i = 0; i < n; i++)
                 tot += (uint32_t)cd_seq_bars(i);
             b %= tot;

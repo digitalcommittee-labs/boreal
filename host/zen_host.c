@@ -728,6 +728,16 @@ static int expect(const char *what, const char *val)
         got = (long)cd_stopped;
     else if (!strcmp(what, "seqcur"))           /* the drone's own chord now (-1 none); the drone's root, upper, middle (cents) */
         got = (long)cd.seq_cur;
+    else if (!strcmp(what, "memcur"))           /* the memory gone to (1..5; 0 none yet) */
+        got = proj.frogs;
+    else if (!strcmp(what, "drift"))
+        got = proj.rsv[0];
+    else if (!strcmp(what, "ptempo"))
+        got = proj.tempo;
+    else if (!strcmp(what, "pkey"))            /* the Key page's key (1..12) */
+        got = proj.key;
+    else if (!strcmp(what, "seq0"))            /* the first chord's root and octave bits */
+        got = proj.seq[0][0];
     else if (!strcmp(what, "seqsteps"))
         got = (long)cd.seq_steps;
     else if (!strcmp(what, "drone0") || !strcmp(what, "drone1") || !strcmp(what, "drone2")) {

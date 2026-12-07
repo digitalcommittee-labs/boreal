@@ -28,6 +28,7 @@ static struct {
     uint32_t btn, keys, btn_used;
     uint32_t enc_t[NE];
     uint32_t save_t;                   /* SAVE pressed at (held 3 s: everything back to the defaults) */
+    uint32_t rec_t;                    /* REC pressed at (held 1 s: the ambiance kept in the memory shown) */
     uint8_t reset_shown, reset_done;
     uint8_t oct_role[2];               /* OCT- / OCT+ while held: 0 up, 1 bend, 2 octave */
     uint8_t dirty;
@@ -365,14 +366,16 @@ static int amb_leds(void)
     }
     db = (1u << B_FX) | (1u << B_SEL) | (1u << B_ENV) | (1u << B_GLO) | (1u << B_EDIT) | (1u << B_PLAY) |
          (1u << B_SAVE) | (1u << B_HOME) |
-         (1u << B_OCTDN) | (1u << B_OCTUP) | (ZN_HUD ? 1u << B_REC : 0u);   /* (REC: the testing builds'
-                                                       * readout) */
+         (1u << B_OCTDN) | (1u << B_OCTUP) | (1u << B_REC) | (1u << B_ARP);   /* (REC: a memory kept; ARP: the
+                                                       * drift) */
     for (i = 0; i < FM_NWHITE; i++)
         dk |= 1u << WHITE_K[i];
     for (i = 0; i < FM_NBLACK; i++)
         dk |= 1u << BLACK_K[i];
     if (proj.midi_out)                             /* (LFO: MIDI out; lit while on, else dark) */
         b |= 1u << B_LFO;
+    if (proj.rsv[0])                               /* (ARP: the drift; lit while on) */
+        b |= 1u << B_ARP;
     plat_leds_dim(db & ~b, dk & ~k);
     plat_leds(b, k);
     return 1;
@@ -1078,6 +1081,8 @@ static void amb_turn(int n, int enc, int32_t e)
     amb.welcome_until = 0;
 }
 
+#include "memories.c"                              /* the memories (PRESETS, REC) and the drift (ARP) */
+
 static void amb_button(int b)                      /* on release, unless the press was used */
 {
     switch (b) {
@@ -1121,11 +1126,17 @@ static void amb_button(int b)                      /* on release, unless the pre
         mark_dirty();
         say("MIDI OUT", proj.midi_out ? "ON" : "OFF");
         break;
+    case B_REC: {                                  /* a tap: how to keep the ambiance (testing builds: the load
+                                                    * readout too) */
+        char t[24];
 #if ZN_HUD
-    case B_REC:                                    /* testing builds: the load readout over the scene, or not */
         hud.show = (uint8_t)!hud.show;
-        break;
 #endif
+        amb_mem_label(amb_mem.sel >= 0 ? amb_mem.sel : amb_mem_cur(), t);
+        say("HOLD REC TO STORE", t);
+        break;
+    }
+    case B_ARP: amb_drift_toggle(); break;         /* the drift: on, off */
     case B_EDIT:                                   /* painterly / pixel art */
         proj.style = (uint8_t)!proj.style;
         mark_dirty();
@@ -1356,10 +1367,11 @@ static void amb_midi_in(void)
                 amb_mi.cc[k] = (int16_t)v;
         } else if (st == 0xB0u && n == 1u)          /* (CC 1: Snow, and so the notes) */
             amb_mi.cc[9] = (int16_t)v;
-        else if (st == 0xC0u && NSCENES > 1) {     /* a program: that scene, as PRESETS would (at once) */
-            amb.pre_to = (int8_t)(n % (uint32_t)NSCENES);
-            amb.pre_at = plat_ms() - AMB_PRESET_MS;
-            amb.act_t = plat_ms();
+        else if (st == 0xC0u) {                    /* a program: that memory (1..5, round), at once */
+            amb_mem.sel = (int8_t)(n % (uint32_t)AMB_NMEM);
+            amb_mem.sel_at = plat_ms() - AMB_MEM_PICK_MS;
+            if (amb_mem.sel == amb_mem_cur())
+                amb_mem_recall(amb_mem.sel);       /* (the same again: as kept) */
         }
     }
 }
@@ -1397,6 +1409,8 @@ static void amb_input(void)
                 oct_press(i == B_OCTUP);           /* the octave of the scene's notes; both held: reserved */
             else if (i == B_SAVE)
                 ui.save_t = plat_ms();
+            else if (i == B_REC)
+                ui.rec_t = plat_ms();
         } else if (i == B_OCTDN || i == B_OCTUP) {
             oct_release(i == B_OCTUP);
         } else if (!(ui.btn_used & m)) {
@@ -1411,6 +1425,11 @@ static void amb_input(void)
             amb_button((int)i);
         }
     }
+    if ((btn >> B_REC & 1u) && !(ui.btn_used >> B_REC & 1u) && plat_ms() - ui.rec_t >= 1000u) {
+        ui.btn_used |= 1u << B_REC;                /* REC held 1 s: the ambiance kept in the memory shown */
+        amb.act_t = plat_ms();
+        amb_mem_store();
+    }
     if (save_hold())
         return;
     amb_midi_in();                                 /* (live control: CCs, notes on the scene's parts, programs) */
@@ -1421,30 +1440,10 @@ static void amb_input(void)
         amb_page(plat_ms() >= amb.touch_until ? (amb.page < AMB_NP ? amb.page : 0)
                  : amb.page < AMB_NP ? amb.page + (int)e : 0);
     (void)sel_step(EN_ALGO);                       /* (ALGORITHM: nothing now, the moods gone) */
-    /* PRESETS: a click only shows the next scene's
-     * name, the one playing goes on; half a second after the last click it switches to the one shown. Clicks that
-     * came in while a scene was loading (it takes a moment), and for a little after, are let go: one click is one
-     * scene */
-    if ((e = sel_step(EN_PRESET)) != 0 && NSCENES > 1 && (int32_t)(plat_ms() - amb.pre_quiet) >= 0) {
-        int from = amb.pre_to >= 0 ? amb.pre_to : amb_index();
-        amb.pre_to = (int8_t)((from + (e > 0 ? 1 : NSCENES - 1)) % NSCENES);
-        amb.pre_at = plat_ms();
+    if ((e = sel_step(EN_PRESET)) != 0) {         /* PRESETS: the memories (the one shown comes in 0.6 s after) */
         amb.welcome_until = 0;
         amb.act_t = plat_ms();
-        say("SCENE", SCENES[amb.pre_to]->name);
-    }
-    if (amb.pre_to >= 0 && plat_ms() - amb.pre_at >= AMB_PRESET_MS) {
-        if (amb.pre_to != amb_index()) {
-            amb.sc->leave();
-            proj.scene = (uint8_t)amb.pre_to;
-            mark_dirty();
-            amb.scene_save = 1;
-            amb_enter();
-            say("SCENE", amb.sc->name);
-            (void)plat_enc(EN_PRESET);             /* (what came in while it loaded: let go) */
-            amb.pre_quiet = plat_ms() + AMB_PRESET_QUIET_MS;
-        }
-        amb.pre_to = -1;
+        amb_mem_turn(e);
     }
     for (i = 0; i < 4; i++)
         if ((e = plat_enc(EN_K1 + (int)i)) != 0)
@@ -1780,6 +1779,9 @@ static void amb_frame(void)
     amb_dly_tick();
     amb_batt_tick(now);
     amb_reset_tick(now);
+    amb_mem_pick_tick();
+    amb_mem_tick(dt);
+    amb_drift_tick(dt);
     amb_fade_tick(dt);
     amb_sleep_tick(now);
     t0 = plat_us();
