@@ -6,7 +6,7 @@ The build makes three files in `build/`:
 | --- | --- |
 | `zen1.bin` | the firmware app |
 | `loader/ota.bin` | the update loader |
-| `zen1.fwsc` | the installable package (app + loader) |
+| `boreal.fwsc` | the installable package (app + loader) |
 
 ## Prerequisites (macOS)
 
@@ -44,8 +44,8 @@ On Linux x86-64 the toolchain runs natively and Docker is not needed.
 `JIELI_TOOLCHAIN` and `AC79_SDK` override the default locations
 (`~/.jieli/toolchain`, `~/fw-AC79_AIoT_SDK`).
 
-`./build.sh --release 1.2` makes a release build; the package is `build/zen-1-1.2.fwsc` (identity
-`FM-1_6010200`; dev builds are `FM-1_600`). Release builds leave out the testing HUD.
+`./build.sh --release 1.2` makes a release build; the package is `build/boreal-1.2.fwsc` (identity
+`FM-1_26010200`; dev builds are `FM-1_2600`). Release builds leave out the testing HUD.
 
 On macOS with podman instead of Docker, put a `docker` script that runs `exec podman "$@"` first
 on your PATH. `OM_JOBS` (default 4) limits parallel compiles: a podman machine drops
@@ -98,13 +98,13 @@ short form:
 - The package comes from a clean tree with `tests/run_tests.sh` green, including the update-path tests
   (`ota-entry`, `update-loader`, `installer`, which need `AC79_SDK`).
 
-The web installer is the `install/` page of the site (`tools/make_pages.py`). For a local site, `TESTING_PKG=build/zen1.fwsc`
+The web installer is the `install/` page of the site (`tools/make_pages.py`). For a local site, `TESTING_PKG=build/boreal.fwsc`
 (a testing build, `./build.sh` with no `--release`) adds `install/testing/` for it; `tools/publish_pages.sh` never does.
 From the command line
 (needs `pip3 install mido python-rtmidi`):
 
 ```
-python3 tools/fm1_install.py build/zen-1-1.2.fwsc
+python3 tools/fm1_install.py build/boreal-1.2.fwsc
 python3 tools/fm1_install.py --info          # identity of the connected FM-1
 ```
 
@@ -124,8 +124,8 @@ firmware back from a Mac; otherwise recovery needs
 2. `tests/run_tests.sh` (with `AC79_SDK` set), all green, and the three update-path tests run by hand
    against the release package too (`tests/ota_test.c`, `tests/ldr_test.c`, `tests/install_test.py`).
 3. `tools/site_gallery.sh` if the scenes changed, then `tools/publish_pages.sh X.Y.Z`: builds the site
-   (landing page, guide, browser emulator, audition bench, web installer, firmware download) with
+   (landing page, guide, browser emulator, web installer, firmware download) with
    `tools/make_pages.py` and pushes it to the `gh-pages` branch. `REPO` in `tools/make_pages.py` names the
    repository the pages link to.
-4. `git tag vX.Y.Z` and a GitHub release with `build/zen-1-X.Y.Z.fwsc` for the
+4. `git tag vX.Y.Z` and a GitHub release with `build/boreal-X.Y.Z.fwsc` for the
    command-line download, with the package's SHA-256 in the notes.

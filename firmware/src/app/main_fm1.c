@@ -1,8 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Boot, audio ISR and main loop adapted from Felucca's main.c / audio.c, Copyright (C) 2026
  * Leo Kuroshita (@kurogedelic), Hugelton Instruments. */
-/* ZEN-1 on the FM-1 (from FuMi-1's, FoMni's, from X0X's): boot (WDT first, boot-loop guard, guards), LCD, input (TIMER5
+/* Boreal (from ZEN-1's, from FuMi-1's, FoMni's, from X0X's): boot (WDT first, boot-loop guard, guards), LCD, input (TIMER5
  * 10 kHz), audio (ALNK0), USB; then the main loop: UI at ~60 frames/s, input polled in between. */
+/* the FM-1's flash: the Puya P25Q80 (0x856014) of the first units, or the UC25HQ80 (0xB36014) of those sold from
+ * autumn 2026; the same size and commands (The FM-1 Firmware Hub's note on newer units) */
+#define FL_JEDEC_OK(id) ((id) == 0x856014u || (id) == 0xB36014u)
 extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
 extern uint32_t _pool_start[], _pool_end[], _rt_start[], _rt_end[], _rt_load[];
 
@@ -252,8 +255,8 @@ static void fm1_main(void)
     int32_t knob = 512 * 16;
     uint32_t last_frame = 0;
     {
-        uint32_t f = irq_save();
-        flash_ok = FL_FAR(fl_jedec_ram)() == 0x856014u;   /* the expected 1 MiB part, else RAM only */
+        uint32_t f = irq_save(), id = FL_FAR(fl_jedec_ram)();
+        flash_ok = FL_JEDEC_OK(id);                 /* a 1 MiB part the FM-1 ships with, else RAM only */
         irq_restore(f);
         if (flash_ok)
             ota_boot_cleanup();

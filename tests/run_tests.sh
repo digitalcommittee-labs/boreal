@@ -38,8 +38,8 @@ run no-double sh -c "$CC -fsyntax-only -std=c99 -Wall -Wextra -Wdouble-promotion
 run tables sh -c "$PY tools/gen_fm6_tables.py $OUT/fm6_tables.h >/dev/null && cmp $OUT/fm6_tables.h firmware/src/dsp/fm6_tables.h && $PY tools/fumi_patches.py $OUT/fumi_patches.h >/dev/null && cmp $OUT/fumi_patches.h firmware/src/dsp/fumi_patches.h && $PY tools/zen_patches.py $OUT/zen_patches.h >/dev/null && cmp $OUT/zen_patches.h firmware/src/dsp/zen_patches.h"
 run storage sh -c "$CC -O2 -o $OUT/storage_test tests/storage_test.c && $OUT/storage_test"
 # the update path, against the newest firmware package, a dev build or a release (Felucca's tests; needs
-# ./build.sh). (ZEN-1: release builds are build/zen-1-X.Y.Z.fwsc, so build/zen1.fwsc alone could be stale.)
-PKG=$(ls -t build/zen1.fwsc build/zen-1-*.fwsc 2>/dev/null | head -1)
+# ./build.sh). (Boreal: release builds are build/boreal-X.Y.Z.fwsc, so build/boreal.fwsc alone could be stale.)
+PKG=$(ls -t build/boreal.fwsc build/boreal-*.fwsc 2>/dev/null | head -1)
 if [ -n "$PKG" ]; then
     echo "  (update path: $PKG)"
     run ota-entry sh -c "$CC -o $OUT/ota_test tests/ota_test.c && $OUT/ota_test $PKG"
@@ -52,7 +52,7 @@ if [ -n "$PKG" ]; then
     fi
     run installer $PY tests/install_test.py
 else
-    echo "  skip update-path tests (no build/zen1.fwsc: run ./build.sh)"
+    echo "  skip update-path tests (no build/boreal.fwsc: run ./build.sh)"
 fi
 run host-build sh host/build_host.sh
 if command -v emcc >/dev/null 2>&1; then
