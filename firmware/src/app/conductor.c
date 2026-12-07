@@ -166,7 +166,7 @@ static struct {
     int heavy_n;
     uint32_t echoes;
 } cd;
-static uint8_t cd_stopped;                 /* PLAY: the music stopped (the scene's nature and animals go on) */
+static uint8_t cd_stopped;                 /* PLAY: stopped (every sound of the scene) */
 /* a scene's musical note, unless stopped */
 static void cd_voice(int id, int part, float cents, int vel, int pan, int dur_ms)
 {
@@ -895,7 +895,8 @@ static void cd_clock_start(void)               /* (MIDI Start: the first beat no
     cd.last_hb = cd.last_bar = 0;
 }
 static void cd_drone(int on);
-/* PLAY: Stop lets every note go (the pad, the bass, the notes, their echoes) and holds the clock; Play starts again
+/* PLAY: Stop lets every note go (the pad, the bass, the notes, their echoes), the animals' calls fade, the scene
+ * silences its nature and air (scene step), and the clock holds; Play starts again
  * from the first bar (the Chords page's first chord), the pad breathing in at once */
 static void cd_play(int on)
 {
@@ -904,7 +905,7 @@ static void cd_play(int on)
         return;
     if (!on) {
         cd_stopped = 1;
-        fm_voice_notes_off();
+        fm_voice_all_off();                   /* (the notes, and the animals' calls fading out: everything stops) */
         for (j = 0; j < CD_NECHO; j++)
             cd.echo[j].at = 0;
         for (j = 0; j < CD_NRUN; j++)

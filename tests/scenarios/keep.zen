@@ -1,4 +1,5 @@
-# PLAY: Play / Stop. Stop lets the music go (the pad, the bass, the notes) and holds the clock; the picture stays
+# PLAY: Play / Stop. Stop lets every sound go (the notes, the pad, the bass, the nature, the air, the animals) and
+# holds the clock; the picture stays
 # (no new picture any more); Play again from the first bar. MIDI Start and Stop do the same.
 # (ZEN-1 boots into the scene, playing)
 wait 2800
@@ -12,7 +13,7 @@ expect regrows 0
 expect fade 256
 wait 16000
 expect bar 0
-# (every note let go, none new: silence but the scene's nature)
+# (every note let go, none new, the nature and the air down: silence)
 expect nvoices 0
 shot stopped.png
 tap PLAY

@@ -98,6 +98,7 @@ static struct {
     float loon_x, loon_v, loon_dive, geese_x, geese_y, geese_next;
     float maple_x, maple_y, birch_x, birch_y;   /* the two crowns' centers (leaves come from them) */
     sc_glide_t glide;
+    int stop_seen;                              /* (PLAY's Stop as last seen: its nature and air follow it) */
     int depth_sent, wind_sent, swell_n, geese_on;
     uint32_t landed, gusts, keys, swells, calls, geese, basses;
     float call_next;
@@ -524,7 +525,7 @@ static void au_draw(void)
 static void au_nature(void)
 {
     int st = AU_NAT_STYLE[au.kv[AK_NATURE] % 6];
-    if (st < 0 || !au.kv[AK_NATVOL]) {
+    if (st < 0 || !au.kv[AK_NATVOL] || cd_stopped) {   /* (off; or PLAY stopped: silent) */
         fm_bed(FM_BED_STREAM, 0);
         return;
     }
@@ -563,7 +564,7 @@ static void au_mix_levels(void)
     fm_part_level(4, 0);                              /* (no pad) */
     fm_part_level(7, au.kv[AK_BASS]);
     cd_drone_level(au.kv[AK_DRONE]);
-    fm_bed(FM_BED_WIND, au.kv[AK_AIR]);
+    fm_bed(FM_BED_WIND, cd_stopped ? 0 : au.kv[AK_AIR]);
 }
 static void au_depth_send(void)
 {
@@ -731,11 +732,16 @@ static void au_step(uint32_t dt_ms)
         }
     }
     cd_step(dt_ms);
+    if (au.stop_seen != (int)cd_stopped) {          /* Stop: the nature and the air too (and back with Play) */
+        au.stop_seen = (int)cd_stopped;
+        au_mix_levels();
+        au_nature();
+    }
     cd_light(au.day < 0.15f || au.day > 0.85f ? SC_MINYO : SC_YO);
     au_bass_step();
     if (au.kv[AK_ANIMAL] && au.kv[AK_CALLS] && (au.call_next -= dt) <= 0.0f) {
         au.call_next = sc_animal_wait(au.kv[AK_CALLS]);
-        if (sc_animal_call(au.kv[AK_ANIMAL], au.kv[AK_ANIVOL]) >= 0)
+        if (!cd_stopped && sc_animal_call(au.kv[AK_ANIMAL], au.kv[AK_ANIVOL]) >= 0)
             au.calls++;
     }
     if (au.depth_sent != au.kv[AK_DEPTH])

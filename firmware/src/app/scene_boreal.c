@@ -125,6 +125,7 @@ static struct {
     struct {
         float x, y, vx, vy, t;                  /* a shooting star: its head, velocity, age (s); t < 0: none */
     } star;
+    int stop_seen;                              /* (PLAY's Stop as last seen: its nature and air follow it) */
     int depth_sent, wind_sent, swell_n;
     uint32_t landed, surges, gusts, stars, keys, swells, owls, basses;
     float owl_next;
@@ -661,7 +662,7 @@ static void bo_draw(void)
 static void bo_nature(void)                     /* the Wild page's sound: one of the stream bed's, at its level */
 {
     int st = BO_NAT_STYLE[bo.kv[BK_NATURE] % BO_NNAT];
-    if (st < 0 || !bo.kv[BK_NATVOL]) {
+    if (st < 0 || !bo.kv[BK_NATVOL] || cd_stopped) {   /* (off; or PLAY stopped: silent) */
         fm_bed(FM_BED_STREAM, 0);
         return;
     }
@@ -703,7 +704,7 @@ static void bo_mix_levels(void)
     fm_part_level(4, 0);                              /* (no pad) */
     fm_part_level(7, bo.kv[BK_BASS]);
     cd_drone_level(bo.kv[BK_DRONE]);
-    fm_bed(FM_BED_WIND, bo.kv[BK_AIR]);
+    fm_bed(FM_BED_WIND, cd_stopped ? 0 : bo.kv[BK_AIR]);
 }
 static void bo_depth_send(void)
 {
@@ -901,11 +902,16 @@ static void bo_step(uint32_t dt_ms)
         }
     }
     cd_step(dt_ms);
+    if (bo.stop_seen != (int)cd_stopped) {          /* Stop: the nature and the air too (and back with Play) */
+        bo.stop_seen = (int)cd_stopped;
+        bo_mix_levels();
+        bo_nature();
+    }
     cd_light(bo.night < 0.1f || bo.night > 0.9f ? SC_YO : SC_MINYO);
     bo_bass_step();
     if (bo.kv[BK_ANIMAL] && bo.kv[BK_CALLS] && (bo.owl_next -= dt) <= 0.0f) {   /* an animal, far off, now and then */
         bo.owl_next = sc_animal_wait(bo.kv[BK_CALLS]);
-        if (sc_animal_call(bo.kv[BK_ANIMAL], bo.kv[BK_ANIVOL]) >= 0)
+        if (!cd_stopped && sc_animal_call(bo.kv[BK_ANIMAL], bo.kv[BK_ANIVOL]) >= 0)
             bo.owls++;
     }
     for (i = 0; i < BO_NQ; i++)

@@ -14,6 +14,7 @@ static struct {
     int32_t n, len, wait;                       /* samples done, its length, samples before it starts */
     float ph, f0, g, pl, pr, vib, var;          /* phase (turns); base pitch (Hz); its loudness; pan; its vibrato's
                                                  * phase; a variant (the loon's tremolo, ...) */
+    int stop;                                   /* let go (a scene's Stop, its leave): fading out in ~10 ms */
     float g_was, dph_was;                       /* last block's gain and pitch: each block glides from them, sample
                                                  * by sample (a step a block is heard as a crackle) */
     svf_t s1, s2;
@@ -29,6 +30,7 @@ static void call_start(int kind, int vel, int pan, float f0, float delay_s, floa
     if (i >= CALL_N)
         return;
     call[i].n = call[i].len = 0;
+    call[i].stop = 0;
     call[i].g_was = 0.0f;
     call[i].dph_was = -1.0f;
     call[i].ph = call[i].vib = 0.0f;
@@ -111,6 +113,11 @@ static void calls_render(float *ml, float *mr)
         float hz, amp, g, dph, vr, fb1 = svf_f(260.0f), fb2 = svf_f(520.0f), fbr;
         if (call[i].n >= call[i].len)
             continue;
+        if (call[i].stop && (call[i].wait > 0 || call[i].g_was < 1e-5f)) {   /* (let go: still to come, or faded) */
+            call[i].n = call[i].len;
+            call[i].wait = 0;
+            continue;
+        }
         k = 0;
         if (call[i].wait > 0) {                 /* (still to come) */
             if (call[i].wait >= BLK) {
@@ -127,6 +134,8 @@ static void calls_render(float *ml, float *mr)
             call[i].vib -= 1.0f;
         dph = hz / FM_SR;
         fbr = svf_f(2.0f * hz);
+        if (call[i].stop)
+            call[i].g *= 0.55f;                     /* (let go: down ~5 dB a block, gliding sample by sample) */
         g = call[i].g * amp * 0.16f;
         {
             float g0 = call[i].g_was, d0 = call[i].dph_was < 0.0f ? dph : call[i].dph_was,

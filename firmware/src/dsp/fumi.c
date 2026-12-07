@@ -901,8 +901,8 @@ static void drain(void)
             for (i = 0; i < FM_NSHOT; i++)              /* and the frogs' calls */
                 bed.shot[i].data = 0;
             bed.drip = 0;                          /* and a shower's drips (the scene is left) */
-            for (i = 0; i < CALL_N; i++)           /* and the animals' calls */
-                call[i].len = call[i].n;
+            for (i = 0; i < CALL_N; i++)           /* and the animals' calls, fading out (no click) */
+                call[i].stop = 1;
             break;
         }
         case C_PATCH:
