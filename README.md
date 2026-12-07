@@ -100,7 +100,7 @@ Comments that cite `docs/research/` refer to FuMi-1's research notes, in
 
 ## Credits
 
-ZEN-1 is built on [FuMi-1](https://github.com/cartesive/fumi-1) by cartesive, whose instrument it keeps as a mode;
+ZEN-1 is built on [FuMi-1](https://github.com/cartesive/fumi-1) by cartesive (its FM voice engine; Boreal drops its koto instrument);
 on [FoMni](https://github.com/charlesvestal/fm1-fomni) by Charles Vestal; and on the platform of
 [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita (Hügelton Instruments), by way of
 [X0X](https://github.com/charlesvestal/fm1-x0x). The 6-operator FM core is Felucca's C port of msfa (Dexed, Google
