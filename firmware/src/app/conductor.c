@@ -111,7 +111,8 @@ static struct {
     float act;                             /* the activity, 0..1 */
     float arc_amt, arc_ph, arc_per, arc;   /* the arc: how far (0..1), where (turns), a tide's length (s), now (-1..1) */
     float quiet_next, quiet_left;          /* the notes' rest: seconds to the next, seconds left of this one */
-    uint32_t quiets, phrases, chords, marks;
+    uint32_t quiets, phrases, chords, marks, seq_steps;
+    int seq_cur, seq_key;                  /* the drone's own chord now (-1 none) and what it was (to hear a change) */
     uint8_t on_bar;                        /* (the chord change now: the bars' (or a progression's), heard on the beat) */
     int loops_on;                          /* Melody: Loops */
     int8_t loop[CD_NLOOP][CD_LOOPMAX];     /* each loop's notes (white keys), -1 a silent step */
@@ -190,7 +191,40 @@ static void cd_set_scale(int s)
     cd.west = s >= CD_MAJOR && s <= CD_PHRYG ? s - CD_MAJOR + 1 : 0;
     fm_set(P_SCALE, cd.west ? proj.par[P_SCALE] : s);
 }
-static int cd_prog(void) { return proj.chord >= 2u && proj.chord < 2u + CD_NPROG ? (int)proj.chord - 1 : 0; }
+static int cd_prog(void) { return 0; }   /* (the progressions: gone; the drone's own chords instead, cd_seq_*) */
+
+/* the drone's own chords (the Chords page, proj.seq): each a root, a kind and a length in bars, in turn, round. The
+ * drone (and a scene's bass) sound them, each new one heard soft on its bar; the scene's notes keep their own
+ * harmony (the Key page's) */
+static const uint8_t CD_SEQ_BARS[12] = {1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64};
+static const int16_t CD_SEQ_IV[5][4] = {{0, 400, 700, -1}, {0, 300, 700, -1}, {0, 400, 700, 1100}, {0, 300, 700, 1000},
+                                        {0, 700, -1, -1}};
+static int cd_seq_n(void)
+{
+    int n = 0;
+    while (n < 8 && proj.seq[n][0] >= 1u && proj.seq[n][0] <= 12u)
+        n++;
+    return n;
+}
+static int cd_seq_kind(int i) { return (int)((proj.seq[i][1] & 7u) % 5u); }
+static int cd_seq_bars(int i) { return CD_SEQ_BARS[((uint32_t)(proj.seq[i][1] >> 3) + 3u) % 12u]; }
+static int cd_seq_on(void) { return cd_seq_n() > 0 && cd.seq_cur >= 0; }
+static float cd_seq_root(void)              /* the chord now's root: cents from A4, its octave near 240 Hz */
+{
+    float r = (float)((int)proj.seq[cd.seq_cur][0] - 1) * 100.0f - 900.0f;
+    while (r > -449.0f)
+        r -= 1200.0f;
+    while (r < -1649.0f)
+        r += 1200.0f;
+    return r;
+}
+static float cd_cents(int white);
+static int cd_root(void);
+static float cd_root_cents(void)            /* the root under it all (a scene's bass, a heavy fall): the drone's own
+                                              * chord's, else the harmony's */
+{
+    return cd_seq_on() ? cd_seq_root() : cd_cents(cd_root());
+}
 /* the seven-note scale in use: the Key page's or the mood's; or, under a progression, Major (Minor for its own) */
 static int cd_w(void) { return cd.west ? cd.west : cd_prog() ? (CD_PROGS[cd_prog() - 1].minor ? 2 : 1) : 0; }
 static int cd_nd(void) { return cd_w() ? 7 : 5; }   /* notes an octave */
@@ -395,6 +429,18 @@ static void cd_drone_pick(int *lo, int *hi)
 static void cd_drone_cents(float *c)            /* c[0] the root, c[1] the upper note, c[2] a third note between */
 {
     int lo, hi, k, mid = -1;
+    if (cd_seq_on()) {                               /* the drone's own chord: root; the fifth (a seventh's seventh)
+                                                      * over it; the third between (a Fifth: the root's octave) */
+        const int16_t *iv = CD_SEQ_IV[cd_seq_kind(cd.seq_cur)];
+        c[0] = cd_seq_root();
+        c[1] = c[0] + (float)(iv[3] >= 0 ? iv[3] : iv[2] >= 0 ? iv[2] : iv[1]);
+        c[2] = iv[2] >= 0 ? c[0] + (float)iv[1] : c[0] + 1200.0f;
+        if (c[1] > CD_DRONE_TOP)
+            c[1] -= 1200.0f;
+        if (c[2] > CD_DRONE_TOP)
+            c[2] -= 1200.0f;
+        return;
+    }
     cd_drone_pick(&lo, &hi);
     for (k = lo + 1; k < FM_NWHITE && k < hi; k++)   /* a chord tone between the two, if any */
         if (cd_in_chord(k)) {
@@ -487,11 +533,29 @@ static int cd_pan(float pos);
 
 /* a chord change on the bar (or a progression's): the new chord, soft, on the scene's instrument, low in its range,
  * so the bars and the progression are heard (never stealing a voice; not while the notes rest) */
+static float cd_seq_root(void);
 static void cd_chord_mark(void)
 {
     int m = cd_chord_mask(), k = cd.lo - 1, n = 0, g;
     if (cd_quiet())
         return;
+    if (cd_seq_on()) {                        /* the drone's own chord: its notes from the bottom of the range up */
+        const int16_t *iv = CD_SEQ_IV[cd_seq_kind(cd.seq_cur)];
+        float r = cd_seq_root(), lo = cd_cents(cd.lo - 1);
+        while (r < lo)
+            r += 1200.0f;
+        while (r - 1200.0f >= lo)
+            r -= 1200.0f;
+        for (g = 0; g < 4 && iv[g] >= 0; g++) {
+            if (fm_nvoices >= FM_NVOICE - 2)
+                break;
+            fm_voice(CD_PLUCK + (cd.pluck_n++ & 15), 1, r + (float)iv[g], g ? 38 : 50, cd_pan(0.35f + 0.1f * (float)g), 2600);
+            n++;
+        }
+        if (n)
+            cd.marks++;
+        return;
+    }
     for (g = 0; g < 14 && n < 4; g++, k++) {
         int d = ((k % cd_nd()) + cd_nd()) % cd_nd();
         if (k < 0 || !(m >> d & 1))
@@ -635,7 +699,9 @@ static void cd_init(uint32_t seed)
     cd.lo = 3;
     cd.n = 10;
     cd.last_deg = -1;
-    cd.chord = proj.chord ? 0 : (int)(seed % 5u);
+    cd.seq_cur = -1;
+    cd.seq_key = -1;
+    cd.chord = proj.chord == 1u ? 0 : (int)(seed % 5u);
     cd.prog_was = cd_prog();
     cd.m_scale = -1;
     cd.echo_ms = 6000u + seed % 2500u;
@@ -993,7 +1059,7 @@ static int cd_swell(float pos, float strength, int dur_ms) { return cd_note(pos,
 static int cd_heavy(float pos, float strength)
 {
     int vel;
-    float c = cd_cents(cd_root());
+    float c = cd_root_cents();
     if (cd.now_ms - cd.heavy_ms < 4000u && cd.heavy_ms)
         return 0;
     cd.heavy_ms = cd.now_ms;
@@ -1289,6 +1355,35 @@ static void cd_step(uint32_t dt_ms)
         } else
             cd.chord_left_ms -= (int)dt_ms;
     }
+    {   /* the drone's own chords: the one the bar is in (their lengths in turn, round); a new one: the drone at once,
+         * heard soft on its bar */
+        int n = cd_seq_n(), cur = -1, key;
+        if (n) {
+            uint32_t tot = 0, b = (uint32_t)(cd.tk / (4u * CD_PPQ));
+            int i;
+            for (i = 0; i < n; i++)
+                tot += (uint32_t)cd_seq_bars(i);
+            b %= tot;
+            for (i = 0; i < n && cur < 0; i++) {
+                if (b < (uint32_t)cd_seq_bars(i))
+                    cur = i;
+                else
+                    b -= (uint32_t)cd_seq_bars(i);
+            }
+        }
+        key = cur < 0 ? -1 : cur | (int)proj.seq[cur][0] << 4 | cd_seq_kind(cur) << 8;
+        if (key != cd.seq_key) {
+            int was_on = cd.seq_cur >= 0;
+            cd.seq_key = key;
+            cd.seq_cur = cur;
+            cd_drone_set(2);
+            if (cur >= 0) {
+                cd_chord_mark();
+                cd.seq_steps++;
+            } else if (was_on)
+                cd_drone_set(1);
+        }
+    }
     if (cd.chord_left_ms <= 0) {
         int was = cd_chord_mask() | cd_root() << 16, beat = cd.on_bar || cd_prog();
         cd.on_bar = 0;
@@ -1297,12 +1392,12 @@ static void cd_step(uint32_t dt_ms)
             cd.pstep = (cd.pstep + 1 + CD_PROGS[cd_prog() - 1].n) % CD_PROGS[cd_prog() - 1].n;
             cd.chord_left_ms = (int)((28000.0f - 18000.0f * cd.act) * (CD_PROGS[cd_prog() - 1].n > 8 ? 0.6f : 1.0f));
         } else {
-            cd.chord = proj.chord ? 0 : (cd.chord + 1 + (int)(sc_rnd() % 3u)) % 5;   /* (Held: the home chord) */
+            cd.chord = proj.chord == 1u ? 0 : (cd.chord + 1 + (int)(sc_rnd() % 3u)) % 5;   /* (Held: the home chord) */
             cd.chord_left_ms = 60000 + (int)(sc_rnd() % 120000u);
         }
         cd.chords++;
         cd_drone_set(beat ? 2 : 1);
-        if (beat && (cd_chord_mask() | cd_root() << 16) != was)
+        if (beat && !cd_seq_on() && (cd_chord_mask() | cd_root() << 16) != was)
             cd_chord_mark();                  /* (the new chord heard on its beat) */
         cd_motif_shift();
         if (cd.loops_on)
@@ -1315,7 +1410,7 @@ static void cd_step(uint32_t dt_ms)
 static void cd_retune(void)
 {
     int j;
-    if (proj.chord)
+    if (proj.chord == 1u)
         cd.chord = 0;
     if (cd_prog() != cd.prog_was) {           /* (a new progression: from its start, soon) */
         cd.pstep = 0;

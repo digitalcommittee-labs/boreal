@@ -730,6 +730,15 @@ static int expect(const char *what, const char *val)
         got = (long)cd.chords;
     else if (!strcmp(what, "phrases"))
         got = (long)cd.phrases;
+    else if (!strcmp(what, "seqcur"))           /* the drone's own chord now (-1 none); the drone's root, upper, middle (cents) */
+        got = (long)cd.seq_cur;
+    else if (!strcmp(what, "seqsteps"))
+        got = (long)cd.seq_steps;
+    else if (!strcmp(what, "drone0") || !strcmp(what, "drone1") || !strcmp(what, "drone2")) {
+        float c3[3];
+        cd_drone_cents(c3);
+        got = (long)(c3[what[5] - '0'] + (c3[what[5] - '0'] < 0.0f ? -0.5f : 0.5f));
+    }
     else if (!strcmp(what, "marks"))            /* chords heard on their bar (the instrument, soft) */
         got = (long)cd.marks;
     else if (!strcmp(what, "sync"))             /* the grid as set (0 off .. 4) and the chords' bars as set (0 free) */

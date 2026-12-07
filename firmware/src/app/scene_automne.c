@@ -543,7 +543,7 @@ static void au_bass_step(void)                  /* (as Boreal's: the chord's roo
         au.bass.on = 0;
         return;
     }
-    c = cd_cents(cd_root());
+    c = cd_root_cents();
     while (c > -2900.0f)
         c -= 1200.0f;
     while (c < -4100.0f)

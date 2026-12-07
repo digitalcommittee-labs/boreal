@@ -1,6 +1,6 @@
-# the Key page (FX's fifth): Key, Scale (Mood, Yo, In, Min'yo, Major, Minor, Phrygian), Chord (Triad, Fifth,
-# Seventh), Progression (Free, Held, Pop, Pop Alt, Jazz ii-V-I, Blues 12, Doo-Wop, Andalusian, Modal, Hotline,
-# Pachelbel, Royal Road): one setting for every mood and scene, kept across a power-off, back to Mood with the reset
+# the Key page (FX's fourth): Key, Scale (Mood, Yo, In, Min'yo, Major, Minor, Phrygian), Chord (Triad, Fifth,
+# Seventh), Harmony (Free, Held): one setting for every mood and scene, kept across a power-off, back to Mood with
+# the reset
 wait 800
 expect scene 0
 expect west 0
@@ -47,50 +47,16 @@ expect chordtones 3
 spin K4 1
 wait 300
 expect chord 0
-# back to Major; the Pop progression: I V vi IV, in turn
-spin K2 -2
-wait 1500
-expect west 1
+# Harmony: Free again (two choices: Free, Held; the progressions gone)
 spin K4 1
-wait 2500
-expect pstep 1
-expect proot 4
-wait 30000
-expect pstep 2
-expect proot 5
-wav keypage_pop.wav
-wait 60000
-wavstop
-expect scnotes >5
-# the Andalusian cadence (over Minor whatever the scale is not seven-note): its V borrows the leading tone
-spin K2 -4
-wait 1500
-spin K4 5
-wait 2500
-expect west 2
-expect pstep 1
-expect step6 10
-wait 52000
-expect pstep 3
-expect step6 11
-# Modal over Major: bVII borrows a flat seventh
-spin K2 4
-wait 1500
-spin K4 1
-wait 2500
-expect pstep 1
-expect proot 6
-expect step6 10
-# Jazz: sevenths whatever Chord says
-spin K4 -4
-wait 2500
-expect chordtones 4
+wait 300
+expect chordtones 3
 # the other scene keeps it
 midi C0 01 00
 wait 2500
 expect scene 1
 expect tonic 2
-expect chordtones 4
+expect chordtones 3
 # kept across a power-off
 wait 25000
 reboot

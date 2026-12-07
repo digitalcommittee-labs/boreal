@@ -11,10 +11,11 @@
 static const char *const SC_WATER_NAME[FM_NWATER] = {"Bubbles", "Brook", "White", "Pink", "Deep", "Rain", "Trickle",
                                                      "Soft bubble", "Fire", "Lake Ice"};
 
-#define SC_NKNOB 40                         /* (a scene's first 16: four pages, kept by mood; 16..19 the Key page;
+#define SC_NKNOB 44                         /* (a scene's first 16: four pages, kept by mood; 16..19 the Key page;
                                              * 20..35 a scene's own extra pages, Sound, Wild, Pad, Fauna, kept by scene;
                                              * 36..39 the Tempo page, EDIT's, every scene's: ui.c) */
 #define SC_TEMPO0 36
+#define SC_SEQ0 40                          /* (40..43 the Chords page, EDIT's second: ui.c) */
 #define SC_NPAGE 9                          /* (the scene's, Volume, Nature, Music; Key, every scene's; then Sound, Wild,
                                              * Pad and Fauna, if the scene has them: their knobs in its table) */
 #define SC_KEY0 16

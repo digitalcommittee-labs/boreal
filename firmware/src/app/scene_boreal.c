@@ -683,7 +683,7 @@ static void bo_bass_step(void)
         bo.bass.on = 0;
         return;
     }
-    c = cd_cents(cd_root());
+    c = cd_root_cents();
     while (c > -2900.0f)                          /* (73 Hz: cents from A4 440) */
         c -= 1200.0f;
     while (c < -4100.0f)                          /* (41 Hz) */

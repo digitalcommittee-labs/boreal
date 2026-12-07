@@ -929,16 +929,16 @@ static void amb_reset_tick(uint32_t now)           /* stayed on Reset 2 s: the m
  * Moving, Slow): Key a fixed key (C..B), Scale one of the three, Chord held on the home chord, Drift the
  * key's own moves in Natural (off, every third dawn, every dawn). Kept in the project (proj.key ..) */
 /* the Key page: Key; Scale (the mood's, three five-note, three seven-note); Chord (Triad, Fifth, Seventh:
- * proj.chord_type); Progression (Free: the chords wander; Held: the home chord; or one of ten, in turn: proj.chord).
+ * proj.chord_type); Harmony (Free: the chords wander; Held: the home chord: proj.chord). The notes' harmony: the
+ * drone's own chords are the Chords page's (EDIT twice).
  * (Drift, the key's slow wandering, keeps its setting off the page: slow, and never under a progression) */
-static const uint8_t AMB_KEYN[4] = {13, 7, 3, 12}, AMB_KEYO[4] = {0, 13, 20, 23};
+static const uint8_t AMB_KEYN[4] = {13, 7, 3, 2}, AMB_KEYO[4] = {0, 13, 20, 23};
 static const char *const AMB_KEYS[] = {"Mood", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
                                        "Mood", "Yo", "In", "Min'yo", "Major", "Minor", "Phrygian",
                                        "Triad", "Fifth", "Seventh",
-                                       "Free", "Held", "Pop", "Pop Alt", "Jazz ii-V-I", "Blues 12", "Doo-Wop",
-                                       "Andalusian", "Modal", "Hotline", "Pachelbel", "Royal Road",
-                                       "Key", "Scale", "Chord", "Progression"};
-#define AMB_KEYNAME 35
+                                       "Free", "Held",
+                                       "Key", "Scale", "Chord", "Harmony"};
+#define AMB_KEYNAME 25
 static int amb_key_val(int j)
 {
     int v = j == 0 ? proj.key : j == 1 ? proj.scale : j == 2 ? proj.chord_type : proj.chord;
@@ -977,6 +977,65 @@ static void amb_tempo_turn(int j, int32_t e)
     else
         proj.phrase = (uint8_t)((proj.phrase % 11u + (uint32_t)((int)e % 11 + 11)) % 11u);
 }
+/* the Chords page (EDIT twice): the drone's own chords in turn (proj.seq; the conductor plays them): Chord (which
+ * one, 1..8, shown), Root (Off: the chords end before this one; C..B), Type, Length (1..64 bars) */
+#define AMB_SEQ_PAGE (SC_NPAGE + 1)
+static const char *const AMB_SEQ_ROOT[13] = {"Off", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+static const char *const AMB_SEQ_KIND[5] = {"Maj Triad", "Min Triad", "Maj 7", "Min 7", "Fifth"};
+static uint8_t amb_seq_sel;
+static void amb_seq_turn(int j, int32_t e)
+{
+    uint8_t *st = proj.seq[amb_seq_sel & 7u];
+    int w;
+    if (j == 0) {
+        amb_seq_sel = (uint8_t)(((int)amb_seq_sel + (int)e % 8 + 8) % 8);
+        return;
+    }
+    if (j == 1) {
+        w = ((int)(st[0] <= 12u ? st[0] : 0) + (int)e % 13 + 13) % 13;
+        st[0] = (uint8_t)w;
+    } else if (j == 2) {
+        w = ((int)((st[1] & 7u) % 5u) + (int)e % 5 + 5) % 5;
+        st[1] = (uint8_t)((st[1] & ~7u) | (unsigned)w);
+    } else {
+        w = ((int)(st[1] >> 3) % 12 + (int)e % 12 + 12) % 12;
+        st[1] = (uint8_t)((st[1] & 7u) | (unsigned)w << 3);
+    }
+}
+static void amb_seq_text(int j, char *n, char *v)
+{
+    static const char *const N[4] = {"Chord", "Root", "Type", "Length"};
+    const uint8_t *st = proj.seq[amb_seq_sel & 7u];
+    copy_str(n, N[j], 11);
+    if (j == 0) {
+        int k = cd_seq_n(), l;
+        itoa_u((uint32_t)(amb_seq_sel & 7u) + 1u, v);
+        l = 0;
+        while (v[l])
+            l++;
+        if ((int)(amb_seq_sel & 7u) < k) {         /* ("2 of 4"; one after the last: "5 off") */
+            copy_str(v + l, " of ", 5);
+            itoa_u((uint32_t)k, v + l + 4);
+            if (cd.seq_cur == (int)(amb_seq_sel & 7u)) {   /* (the one sounding: a mark) */
+                while (v[l])
+                    l++;
+                copy_str(v + l, " *", 3);
+            }
+        } else
+            copy_str(v + l, " off", 5);
+    } else if (j == 1)
+        copy_str(v, AMB_SEQ_ROOT[st[0] <= 12u ? st[0] : 0], 11);
+    else if (j == 2)
+        copy_str(v, AMB_SEQ_KIND[(st[1] & 7u) % 5u], 11);
+    else {
+        int b = CD_SEQ_BARS[((uint32_t)(st[1] >> 3) + 3u) % 12u], l;
+        itoa_u((uint32_t)b, v);
+        l = 0;
+        while (v[l])
+            l++;
+        copy_str(v + l, b == 1 ? " bar" : " bars", 6);
+    }
+}
 static void amb_tempo_text(int j, char *n, char *v)
 {
     static const char *const N[4] = {"Tempo", "Sync", "Chords", "Phrase"};
@@ -997,6 +1056,10 @@ static void amb_tempo_text(int j, char *n, char *v)
 
 static void amb_knob_text(int i, char *n, char *v) /* a knob's name and value, the Mood's Reset in its place */
 {
+    if (i >= SC_SEQ0 && i < SC_SEQ0 + 4) {
+        amb_seq_text(i - SC_SEQ0, n, v);
+        return;
+    }
     if (i >= SC_TEMPO0 && i < SC_TEMPO0 + 4) {
         amb_tempo_text(i - SC_TEMPO0, n, v);
         return;
@@ -1316,6 +1379,8 @@ static void amb_turn(int n, int enc, int32_t e)
 {
     if (n >= SC_KEY0 && n < SC_EXT0)
         amb_key_turn(n - SC_NUSED, e);             /* (the Key page: lists, one a detent, round) */
+    else if (n >= SC_SEQ0)                         /* (the Chords page: lists, one a detent, round) */
+        amb_seq_turn(n - SC_SEQ0, e);
     else if (n >= SC_TEMPO0)                       /* (the Tempo page: the tempo with the speed-up, lists round) */
         amb_tempo_turn(n - SC_TEMPO0, n == SC_TEMPO0 && enc >= 0 ? accel(enc, e, 100) : e);
     else if (n >= SC_EXT0) {                       /* the extra pages: the scene's, kept by scene (not by mood) */
@@ -1365,10 +1430,14 @@ static void amb_button(int b)                      /* on release, unless the pre
     case B_SEL:                                    /* the page before (with the bar not shown: the first, as FX) */
         amb_page(plat_ms() < amb.touch_until && amb.page < AMB_TEMPO_PAGE ? amb.page - 1 : 0);
         break;
-    case B_EDIT:                                   /* the Tempo page; EDIT again (shown): away */
-        if (amb.page == AMB_TEMPO_PAGE && plat_ms() < amb.touch_until)
+    case B_EDIT:                                   /* the Tempo page; EDIT again (shown): the Chords page; again: away */
+        if (amb.page == AMB_SEQ_PAGE && plat_ms() < amb.touch_until)
             amb.touch_until = 0;
-        else {
+        else if (amb.page == AMB_TEMPO_PAGE && plat_ms() < amb.touch_until) {
+            amb.page = AMB_SEQ_PAGE;
+            amb.touched = -1;
+            amb.touch_until = plat_ms() + 3000u;
+        } else {
             amb.page = AMB_TEMPO_PAGE;
             amb.touched = -1;
             amb.touch_until = plat_ms() + 3000u;
@@ -1972,9 +2041,12 @@ static void amb_overlay(int32_t sy, int32_t sh)
         int i;
         cv_round(4, 178, 232, 58, 6, K_PANEL);
         int np = amb_npage(), tw = 235 / np;
-        if (amb.page == AMB_TEMPO_PAGE) {            /* (EDIT's page: its own tab) */
-            cv_round(4, 161, 60, 16, 4, K_PANEL);
-            text_c(34, 162, &FONT_XS, "Tempo", K_KOTO);
+        if (amb.page == AMB_TEMPO_PAGE || amb.page == AMB_SEQ_PAGE) {   /* (EDIT's pages: their own tabs) */
+            int sq = amb.page == AMB_SEQ_PAGE;
+            cv_round(4, 161, 60, 16, 4, sq ? K_BG : K_PANEL);
+            text_c(34, 162, &FONT_XS, "Tempo", sq ? K_DIM : K_KOTO);
+            cv_round(66, 161, 60, 16, 4, sq ? K_PANEL : K_BG);
+            text_c(96, 162, &FONT_XS, "Chords", sq ? K_KOTO : K_DIM);
             np = 0;
         }
         for (i = 0; i < np; i++) {                   /* the pages' tabs over the bar, the one shown lit */
