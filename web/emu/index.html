@@ -605,12 +605,28 @@ async function switchOn() {
           window.zen1Last = m;
           if (m.load !== undefined && DEV) cpu.textContent = `Boreal uses ${m.load}% of this computer's time`;
           if (m.store) saveStore(m.store);
+          if (m.heals) {
+            cpu.textContent = `The sound engine hit an invalid value and repaired itself (${m.heals}×). Please tell Claude what you were doing.`;
+            cpu.style.color = "#c0392b";
+          }
+        } else if (m.type === "error") {             // (the sound stopped: why, for the bug report)
+          cpu.textContent = `Sound engine error after ${m.at} s: ${m.msg}`;
+          cpu.style.color = "#c0392b";
+          console.error("Boreal engine", m);
         }
       };
     });
     node.port.postMessage({ type: "load", wasm, store: loadStore(), master }, [wasm]);
     await ready;
     await ac.resume();
+    ac.onstatechange = () => {                     // (the browser paused the sound: a device change, a call...)
+      if (ac.state !== "running") {
+        cpu.textContent = `The browser paused the sound (${ac.state}). Click anywhere to start it again.`;
+        ac.resume().catch(() => {});
+      } else if (cpu.textContent.startsWith("The browser paused")) cpu.textContent = "";
+    };
+    document.addEventListener("pointerdown", () => { if (ac.state !== "running") ac.resume().catch(() => {}); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && ac.state !== "running") ac.resume().catch(() => {}); });
     document.getElementById("start").hidden = true;
     hits.forEach((h) => { h.inert = false; });
     status.textContent = ac.sampleRate === 44100 ? "On." : `On (the browser runs audio at ${ac.sampleRate} Hz).`;

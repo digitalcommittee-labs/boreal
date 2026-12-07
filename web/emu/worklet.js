@@ -62,6 +62,10 @@ class Zen1 extends AudioWorkletProcessor {
     const ex = this.ex;
     const blits = ex.web_blits();
     const msg = { type: "frame", buttons: ex.web_lit_buttons() >>> 0, keys: ex.web_lit_keys() >>> 0 };
+    if (ex.web_heals && ex.web_heals() !== (this.heals || 0)) {   // (the engine repaired itself: say so)
+      this.heals = ex.web_heals();
+      msg.heals = this.heals;
+    }
     if (this.frames >= 44100) {                       // the share of real time spent running the device
       msg.load = Math.round(100 * this.busy / (this.frames / 44.1));
       this.busy = this.frames = 0;
@@ -89,7 +93,15 @@ class Zen1 extends AudioWorkletProcessor {
     const out = outputs[0];
     const n = out[0].length;
     const t0 = clock();
-    this.ex.web_render(n);
+    try {
+      this.ex.web_render(n);
+    } catch (e) {                                     // the device's code stopped: say why (once a second), keep going
+      if (!this.errAt || currentTime - this.errAt > 1) {
+        this.errAt = currentTime;
+        this.port.postMessage({ type: "error", msg: String((e && e.message) || e), at: Math.round(currentTime) });
+      }
+      return true;
+    }
     this.busy += clock() - t0;
     this.frames += n;
     out[0].set(new Float32Array(this.mem.buffer, this.ex.web_out_l(), n));

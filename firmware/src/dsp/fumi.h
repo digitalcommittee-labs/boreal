@@ -71,6 +71,7 @@ void fm_part_reso(int part, int pct);            /* that low pass's resonance: 0
 void fm_part_send(int part, int on);             /* a scene's part through its FX (as made), or dry (0: the bass) */
 void fm_part_hp(int part, int hz);               /* the part's high pass (12 dB an octave) at hz; 0 none */
 enum { FX_ON, FX_REV_WET, FX_DLY_WET, FX_REV_TYPE, FX_REV_LEN, FX_DLY_MS, FX_DLY_FB, FX_CHORUS, FX_LOFI };
+extern uint32_t fm_heals;                        /* (the render's self-repairs: a value gone not-a-number) */
 void fm_fx(int which, int v);                    /* a scene's FX: FX_ON 1 its own (the parts sent through the delay,
                                                   * then the reverb), 0 the instrument's reverb; wets, length,
                                                   * feedback 0..100; type 0..5 (Plate, Room, Hall, Cathedral, Shimmer,

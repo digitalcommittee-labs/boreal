@@ -1205,9 +1205,10 @@ static inline float tone(int c, float m)
     return m;
 }
 
+uint32_t fm_heals;                               /* times a block came out not a number and the effects were cleared */
 static void render_block(int32_t *out, float gain)
 {
-    int k;
+    int k, bad = 0;
     float lv0 = level_cur, lv1 = smooth_step(&level_sm), dlv = (lv1 - lv0) * (1.0f / (float)BLK), lv = lv0, pk = 0.0f;
 #ifdef FM_NO_SMOOTH
     lv = lv1;
@@ -1274,12 +1275,56 @@ static void render_block(int32_t *out, float gain)
         }
         l *= lv * gain * OUT_TRIM;
         r *= lv * gain * OUT_TRIM;
+        if (!(l == l) || !(r == r) || fm_fabsf(l) > 1e6f || fm_fabsf(r) > 1e6f) {   /* (not a number: silence it) */
+            bad = 1;
+            l = r = 0.0f;
+        }
         if (fm_fabsf(l) > pk)
             pk = fm_fabsf(l);
         out[2 * k] = (int32_t)(fm_tanhf(l) * 8300000.0f);
         out[2 * k + 1] = (int32_t)(fm_tanhf(r) * 8300000.0f);
     }
     fm_peak = pk;                                  /* before the soft clip: above 1 means it is working */
+    if (bad) {                                     /* a value gone wrong somewhere: the effects' lines and the filters
+                                                    * cleared, the voices' filter states too (else it rings on, silent) */
+        int i;
+        plate_init();
+        delay_init();
+        for (i = 0; i < CH_N; i++)
+            ch_buf[i] = 0;
+        for (i = 0; i < FM_NVOICE; i++)
+            vc[i].lp1 = vc[i].lp2 = vc[i].hp1 = vc[i].hp2 = vc[i].dc = 0.0f;
+        tape_lp[0] = tape_lp[1] = tape_hp[0] = tape_hp[1] = 0.0f;
+        depth_lp[0][0] = depth_lp[0][1] = depth_lp[1][0] = depth_lp[1][1] = 0.0f;
+        steal_tail[0] = steal_tail[1] = 0.0f;
+        for (i = 0; i < 2; i++)                    /* (the output's tone filters) */
+            hp_s[i] = lp_s1[i] = lp_s2[i] = warm_s[i] = 0.0f;
+        lf_l = lf_r = 0.0f;
+        {   /* the beds' states (their filters, noises) anew, their settings kept */
+            float lv[BED_N], tg[BED_N], md[BED_N];
+            uint8_t st[BED_N];
+            for (i = 0; i < BED_N; i++) {
+                lv[i] = bed.level[i];
+                tg[i] = bed.target[i];
+                md[i] = bed.mod[i];
+                st[i] = bed.style[i];
+            }
+            bed_init();
+            for (i = 0; i < BED_N; i++) {
+                bed.level[i] = lv[i];
+                bed.target[i] = tg[i];
+                bed.mod[i] = md[i];
+                bed_style(i, st[i]);
+            }
+            {
+                uint8_t *z = (uint8_t *)&tx;
+                uint32_t j;
+                for (j = 0; j < sizeof tx; j++)
+                    z[j] = 0;
+            }
+        }
+        fm_heals++;
+    }
 }
 
 void fm_render(int32_t *out, uint32_t n, uint32_t gain_q12)

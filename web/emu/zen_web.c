@@ -94,6 +94,7 @@ __attribute__((used, visibility("default"))) void web_bend(int which, int down, 
 __attribute__((used, visibility("default"))) void web_panic(void) { fm_panic(); }
 __attribute__((used, visibility("default"))) float web_peak(void) { return fm_peak; }
 __attribute__((used, visibility("default"))) int web_nvoices(void) { return fm_nvoices; }
+__attribute__((used, visibility("default"))) int web_heals(void) { return (int)fm_heals; }
 __attribute__((used, visibility("default"))) const volatile char *web_label(void) { return fm_patch_label; }
 __attribute__((used, visibility("default"))) int web_custom(void) { return fm_patch_custom; }
 __attribute__((used, visibility("default"))) float web_key_cents(int k) { return fm_key_cents(k); }
