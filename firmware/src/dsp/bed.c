@@ -583,11 +583,12 @@ static void frogs_render(float *ml, float *mr)
 
 /* add the beds to the mix (both sides), one block */
 #include "calls.c"
-static void bed_render(float *ml, float *mr)
+static void bed_render(float *ml, float *mr, float *cl, float *cr)   /* (cl, cr: where the animals' calls go: a
+                                                                      * scene's FX bus, else the mix) */
 {
     int k, i;
     frogs_render(ml, mr);
-    calls_render(ml, mr);
+    calls_render(cl, cr);
     float lw = bed.level[BED_WIND], ls = bed.level[BED_STREAM], lr = bed.level[BED_RAIN];
     if (bed.style[BED_STREAM] == FM_WATER_RAIN && ls > lr)   /* the water as rain: the rain bed, at its level */
         lr = ls * 1.4f;                            /* (the host: about the brook's loudness) */

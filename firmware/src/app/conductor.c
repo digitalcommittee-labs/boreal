@@ -192,8 +192,9 @@ static uint8_t cd_stopped;                 /* PLAY: stopped (every sound of the 
 /* a scene's musical note, unless stopped */
 static void cd_voice(int id, int part, float cents, int vel, int pan, int dur_ms)
 {
-    if (!cd_stopped)                           /* (the Key page's Octave: every note of the scene up or down) */
-        fm_voice(id, part, cents + 1200.0f * (float)proj_octave(), vel, pan, dur_ms);
+    if (!cd_stopped)                           /* (the Key page's Octave: the notes (part 1) and the chimes (3) up
+                                                * or down; the pad and the bass where they are) */
+        fm_voice(id, part, cents + (part == 1 || part == 3 ? 1200.0f * (float)proj_octave() : 0.0f), vel, pan, dur_ms);
 }
 
 /* the Key page's key (proj.key 1..12: C..B): the scale's first note (white key 0, the drone's home) on it, the

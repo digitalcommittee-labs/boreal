@@ -1,5 +1,5 @@
 # the Key page (SELECT's third): Key (C..B), Range (Major, Minor, Pentatonic, Blues, Phrygian, each Triad, Fifth,
-# 7th), Octave (-2 .. +2, every note of the scene): one setting for every scene, kept across a power-off, back to
+# 7th), Octave (-2 .. +2, the notes, not the pad or the bass): one setting for every scene, kept across a power-off, back to
 # C Pentatonic Triad with the reset
 wait 2300
 expect scene 0

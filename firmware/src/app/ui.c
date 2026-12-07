@@ -933,7 +933,7 @@ static void amb_reset_tick(uint32_t now)           /* stayed on Reset 2 s: the m
  * drone's own chords are the Chords page's (EDIT twice).
  * (Drift, the key's slow wandering, keeps its setting off the page: slow, and never under a progression) */
 /* the Key page: Key (C..B), Range (a scale and its chords: Major, Minor, Pentatonic, Blues, Phrygian, each Triad,
- * Fifth or Seventh: proj.scale 1..5, proj.chord_type), Octave (every note of the scene: -2 .. +2: PROJ_G) */
+ * Fifth or Seventh: proj.scale 1..5, proj.chord_type), Octave (the notes and chimes, not the pad or the bass: -2 .. +2: PROJ_G) */
 static const char *const AMB_KEY_NAME[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const char *const AMB_SCALE_NAME[5] = {"Major", "Minor", "Penta", "Blues", "Phryg"};
 static const char *const AMB_CHORDT_NAME[3] = {"Triad", "Fifth", "7th"};
