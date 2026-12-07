@@ -991,7 +991,7 @@ static void amb_tempo_text(int j, char *n, char *v)
             copy_str(v + l, " MIDI", 6);
         }
     } else
-        copy_str(v, j == 1 ? AMB_SYNC_NAME[proj.sync % 5u] : j == 2 ? AMB_CHORD_NAME[proj.chord_bars % 14u]
+        copy_str(v, j == 1 ? AMB_SYNC_NAME[PROJ_SYNC()] : j == 2 ? AMB_CHORD_NAME[PROJ_CHORDS()]
                                                            : AMB_PHRASE_NAME[proj.phrase % 11u], 11);
 }
 
@@ -1277,14 +1277,14 @@ static int amb_npage(void)
                 n = 6 + p;
                 break;
             }
-    return n;
+    return n == SC_NPAGE ? SC_NPAGE - 1 : n;     /* (with the Fauna page: the Pad page, empty now, not shown) */
 }
 static const uint8_t AMB_AT[SC_NUSED] = {0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 8, 9, 10, 11, 14, 15};
 /* the pages in the order shown, with all nine: the scene's, Volume, Music, Key, Sound, Pad, then the nature pages
  * together at the end (Nature, Wild, Fauna). Each a page as made: 0..3 the scene's four, 4 Key, 5 Sound, 6 Wild,
  * 7 Pad, 8 Fauna (fewer pages: as made) */
-static const uint8_t AMB_PAGE_ORDER[SC_NPAGE] = {0, 1, 3, 4, 5, 7, 2, 6, 8};
-static int amb_page_made(int d) { return d >= amb_npage() ? d : amb_npage() == SC_NPAGE ? AMB_PAGE_ORDER[d] : d; }
+static const uint8_t AMB_PAGE_ORDER[SC_NPAGE - 1] = {0, 1, 3, 4, 5, 2, 6, 8};   /* (the Pad page, 7, gone) */
+static int amb_page_made(int d) { return d >= amb_npage() ? d : amb_npage() == SC_NPAGE - 1 ? AMB_PAGE_ORDER[d] : d; }
 /* knob place p (a page as made x 4 + its knob): the knob (MIDI CC: in this order, whatever the pages' order) */
 static int amb_knob_made(int p)
 {

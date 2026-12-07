@@ -45,6 +45,10 @@ typedef struct {
                                           * often the chords change (0 free), the phrase's bars (0 off). After ext:
                                           * older projects load these as made */
 } project_t;
+/* Sync and Chords as set: kept turned round from what is shown, so a project that never set them (zeros) plays on
+ * the grid (1/8) with the chords every 2 bars: the tempo heard from the start */
+#define PROJ_SYNC() ((proj.sync % 5u + 2u) % 5u)
+#define PROJ_CHORDS() ((proj.chord_bars % 14u + 3u) % 14u)
 
 extern project_t proj;
 

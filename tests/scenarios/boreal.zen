@@ -1,5 +1,5 @@
-# Boreal: a winter night; snow falls (a near flake landing is a note), the northern lights surge (a swell),
-# white keys play and flare the lights, black keys swell, the top one a gust
+# Boreal: a winter night; snow falls (a near flake landing is a note), the northern lights surge,
+# white keys play and flare the lights, black keys a low note, the top one a gust
 # (it boots into Boreal, the first scene)
 wait 2300
 expect scene 0
@@ -8,10 +8,12 @@ expect knob9 35
 expect knob12 55
 expect textfit 0
 expect flakes >5
-# eight pages: the scene's, Volume, Nature, Music, Key, Sound, Wild, Pad (as made: Aurora pad, Bass 35 Sub, Lake Ice)
-expect npage 9
+# eight pages: the scene's, Volume, Music, Key, Sound, Nature, Wild, Fauna (as made: Bass 35 Sub, Lake Ice; no pad)
+expect npage 8
+expect knob7 35
 expect knob20 0
-expect knob21 35
+expect knob21 0
+expect knob22 0
 expect knob24 2
 expect knob25 40
 wav boreal_natural.wav
@@ -25,7 +27,7 @@ turn ALGO 2
 wait 45000
 expect aurora >40
 expect surges >0
-expect swells >0
+expect swells 0
 shot boreal_aurora.png
 wav boreal_aurora.wav
 wait 90000
@@ -43,22 +45,25 @@ expect bogusts >0
 # the bass drone: under it all, on the chord's root
 expect basses >0
 expect voice56 >-1
-# the Sound page (FX six times: past Key): Pad to Abyss, Bass Type to Growl
+# the Sound page (FX five times: past Key): Bass Type to Growl, Rests off
 tap FX
 tap FX
 tap FX
 tap FX
 tap FX
 expect page 4
-spin K1 1
-expect knob20 1
-spin K3 2
-expect knob22 2
-wav boreal_abyss_growl.wav
+spin K1 2
+expect knob20 2
+spin K3 1
+expect knob22 1
+expect norests 1
+spin K3 1
+expect norests 0
+wav boreal_growl.wav
 wait 40000
 wavstop
 shot boreal_soundpage.png
-# the Wild page: Fire, louder (the bar has gone: FX from the first page again, seven)
+# the Wild page: Fire, louder (the bar has gone: FX from the first page again, six)
 tap FX
 tap FX
 tap FX
@@ -66,15 +71,14 @@ tap FX
 tap FX
 tap FX
 tap FX
-tap FX
-expect page 7
+expect page 6
 spin K1 -1
 expect knob24 1
 spin K2 20
 expect knob25 60
 # the Fauna page (next, beside Wild): the loon, its own volume, often
 tap FX
-expect page 8
+expect page 7
 spin K1 1
 expect knob32 2
 spin K2 20
@@ -92,9 +96,9 @@ wait 2500
 expect scene 1
 midi C0 00 00
 wait 2500
-expect knob20 1
+expect knob20 2
 expect knob24 1
-# CC 36..43: the Sound and Wild pages by value (36 Pad, 40 Nature)
+# CC 36..43: the Sound and Wild pages by value (36 Bass Type, 40 Nature)
 midi B0 24 00
 midi B0 28 7F
 wait 200

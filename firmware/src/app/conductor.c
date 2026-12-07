@@ -111,7 +111,8 @@ static struct {
     float act;                             /* the activity, 0..1 */
     float arc_amt, arc_ph, arc_per, arc;   /* the arc: how far (0..1), where (turns), a tide's length (s), now (-1..1) */
     float quiet_next, quiet_left;          /* the notes' rest: seconds to the next, seconds left of this one */
-    uint32_t quiets, phrases, chords;
+    uint32_t quiets, phrases, chords, marks;
+    uint8_t on_bar;                        /* (the chord change now: the bars' (or a progression's), heard on the beat) */
     int loops_on;                          /* Melody: Loops */
     int8_t loop[CD_NLOOP][CD_LOOPMAX];     /* each loop's notes (white keys), -1 a silent step */
     uint8_t loop_pos[CD_NLOOP];
@@ -473,13 +474,36 @@ static void cd_drone_set(int change)
         cd.dv[i].cents = cents[i];
         cd.dv[i].t = 0.0f;
         cd.dv[i].hold = 0.0f;
-        cd.dv[i].len = 1.0f + 2.0f * sc_frand();      /* (back in soon, on its new note) */
+        cd.dv[i].len = change == 2 ? 0.02f : 1.0f + 2.0f * sc_frand();   /* (back in soon, on its new note; on
+                                                                       * the bar: at once) */
     }
     if (!change)
         cd_dv_breath(0, cents);                       /* (one at once: the scene is never without its drone) */
 }
 
 static void cd_activity(float a);
+static int cd_quiet(void);
+static int cd_pan(float pos);
+
+/* a chord change on the bar (or a progression's): the new chord, soft, on the scene's instrument, low in its range,
+ * so the bars and the progression are heard (never stealing a voice; not while the notes rest) */
+static void cd_chord_mark(void)
+{
+    int m = cd_chord_mask(), k = cd.lo - 1, n = 0, g;
+    if (cd_quiet())
+        return;
+    for (g = 0; g < 14 && n < 4; g++, k++) {
+        int d = ((k % cd_nd()) + cd_nd()) % cd_nd();
+        if (k < 0 || !(m >> d & 1))
+            continue;
+        if (fm_nvoices >= FM_NVOICE - 2)
+            break;
+        fm_voice(CD_PLUCK + (cd.pluck_n++ & 15), 1, cd_cents(k), n ? 38 : 50, cd_pan(0.35f + 0.1f * (float)n), 2600);
+        n++;
+    }
+    if (n)
+        cd.marks++;
+}
 
 static void cd_motif_sort(void)
 {
@@ -769,7 +793,7 @@ static float cd_bpm(void)
     return proj.tempo >= 30u ? (float)proj.tempo : 80.0f;
 }
 static float cd_beat_ms(void) { return 60000.0f / cd_bpm(); }
-static int cd_div(void) { return proj.sync < 5u ? CD_SYNC_DIV[proj.sync] : 0; }
+static int cd_div(void) { return CD_SYNC_DIV[PROJ_SYNC()]; }
 #define CD_PPQ 960u
 static void cd_clock_tick(void)               /* a MIDI clock tick (24 a beat) come in */
 {
@@ -1236,7 +1260,7 @@ static void cd_step(uint32_t dt_ms)
     }
     {   /* the bars: a phrase turning over; the chords on their bars */
         int hb = (int)(cd.tk / (2u * CD_PPQ)), bar = hb / 2, ph = proj.phrase < 11u ? CD_PHRASE_BARS[proj.phrase] : 0,
-            ch = proj.chord_bars < 14u ? CD_CHORD_HB[proj.chord_bars] : 0;
+            ch = CD_CHORD_HB[PROJ_CHORDS()];
         if (bar != cd.last_bar) {
             cd.last_bar = bar;
             if (ph && bar % ph == 0) {            /* a new phrase: new notes, new loops, the progression again */
@@ -1245,15 +1269,19 @@ static void cd_step(uint32_t dt_ms)
                     cd_loops_fill();
                 if (cd_prog())
                     cd.pstep = -1;            /* (its first chord, with the chord change below) */
-                if (ch)
+                if (ch) {
                     cd.chord_left_ms = 0;
+                    cd.on_bar = 1;
+                }
                 cd.phrases++;
             }
         }
         if (hb != cd.last_hb) {
             cd.last_hb = hb;
-            if (ch && hb % ch == 0)
+            if (ch && hb % ch == 0) {
                 cd.chord_left_ms = 0;         /* (a chord on its bar) */
+                cd.on_bar = 1;
+            }
         }
         if (ch) {
             if (cd.chord_left_ms > 0)
@@ -1262,6 +1290,8 @@ static void cd_step(uint32_t dt_ms)
             cd.chord_left_ms -= (int)dt_ms;
     }
     if (cd.chord_left_ms <= 0) {
+        int was = cd_chord_mask() | cd_root() << 16, beat = cd.on_bar || cd_prog();
+        cd.on_bar = 0;
         cd.pad_check = 0;                     /* (the held pad: at once) */
         if (cd_prog()) {                      /* a progression: its next chord, every 10..28 s (Activity) */
             cd.pstep = (cd.pstep + 1 + CD_PROGS[cd_prog() - 1].n) % CD_PROGS[cd_prog() - 1].n;
@@ -1271,7 +1301,9 @@ static void cd_step(uint32_t dt_ms)
             cd.chord_left_ms = 60000 + (int)(sc_rnd() % 120000u);
         }
         cd.chords++;
-        cd_drone_set(1);
+        cd_drone_set(beat ? 2 : 1);
+        if (beat && (cd_chord_mask() | cd_root() << 16) != was)
+            cd_chord_mark();                  /* (the new chord heard on its beat) */
         cd_motif_shift();
         if (cd.loops_on)
             cd_loops_shift();

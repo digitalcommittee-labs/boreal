@@ -5,6 +5,14 @@ wait 800
 expect scene 0
 expect west 0
 expect chordtones 3
+# (the chords free on the Tempo page: a progression's own pace, 10..28 s a chord)
+tap EDIT
+wait 200
+spin K3 -3
+wait 200
+expect chordset 0
+tap EDIT
+wait 3500
 tap FX
 tap FX
 tap FX

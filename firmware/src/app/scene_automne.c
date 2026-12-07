@@ -3,20 +3,19 @@
  * birches gold, the dark green of the spruces and firs between), their colors upside down in the water; a big red
  * maple and a white birch on the shore close by. Leaves fall from them, and drift in from beyond: a leaf landing on
  * the water is a note (where it lands across picks it; the conductor keeps them in the chord, never too many) with
- * its ripple; one landing on the shore, a softer one. A gust of wind tears a flurry of leaves loose, and a slow
- * swell rises with it. A loon on the lake, geese crossing the sky now and then (a little chime).
+ * its ripple; one landing on the shore, a softer one. A gust of wind tears a flurry of leaves loose. A loon on the lake, geese crossing the sky now and then (a little chime).
  * In Natural the day goes round in half an hour: misty dawn, the clear morning, golden afternoon, dusk.
  *
  *   KNOB 1 Activity   2 Instrument (Piano, Rhodes, Sine, Kalimba, Music Box, Vibes, Handpan, Harp, Koto, Mallet,
  *                     Bell, Ice, Furin)   3 Cutoff (the drone's low pass; the reverb fixed at 80)
- *   MIX: Notes, Drone, Air, Pad (the swells' level)
+ *   MIX: Notes, Drone, Air, Bass (a low drone: its level, 0 off)
  *   NATURE: Wind (how often it gusts), Mist, Air Type, Leaves (how many fall)
  *   MUSIC: Echo, Warmth, Phrases (Free, Loops), Tide
- *   SOUND: Pad (Aurora, Abyss, Glass, Choir, Strings, Breath, Soft), Bass (a low drone: its level, 0 off), Bass Type, Drone Type
+ *   SOUND: Bass Type, Drone Type, Rests (the notes' silences now and then: on, off)
  *   WILD: Nature (Off, Brook, Trickle, Fire, Lake Ice, Deep), Nature Vol, Animals (Off, Owl, Loon, Wolf, Bullfrog,
  *         All), Calls (how often)
  *   White keys  a note at once; a leaf lets go above where the key is, and the water rings there
- *   Black keys  a swell each, low to high; the top one: a gust of wind
+ *   Black keys  a low note each, low to high; the top one: a gust of wind
  *
  * The world is 240 x 240; drawing scales by r8_fb.w / 240 for pixel art. Every loop has a fixed bound. */
 #define AU_LAKE 136.0f                          /* the far shore (the lake's top) */
@@ -28,7 +27,6 @@
 #define AU_KN 9
 #define AU_NTONE 13
 #define AU_SOUND 1
-#define AU_ID_SWELL (FM_VOICE_ID + 48)          /* swells: + 48 .. 53 */
 #define AU_ID_BASS (FM_VOICE_ID + 56)           /* the bass drone: + 56, 57 */
 enum { AU_SKY = 0, AU_HILL = 48, AU_REFL = 96, AU_WATER = 120, AU_GND = 128, AU_BARK = 136, AU_BIRCH = 139,
        AU_MAPLE = 142, AU_GOLD = 150, AU_SPRUCE = 154, AU_LEAF = 158, AU_RIP = 166, AU_MIST = 169, AU_LOON = 173,
@@ -37,19 +35,19 @@ enum { AU_SKY = 0, AU_HILL = 48, AU_REFL = 96, AU_WATER = 120, AU_GND = 128, AU_
  * 8; the ground 8; bark 3; birch 3 (white, its marks, shade); the maple's crown 8; the birch's crown 4; spruces 4;
  * falling leaves 8; ripples 3; mist 4; the loon 3; geese 1 */
 
-enum { AK_MOOD, AK_ACT, AK_TONE, AK_SPACE, AK_NOTES, AK_DRONE, AK_AIR, AK_PADL, AK_AIRIS, AK_LEAVES, AK_ECHO,
+enum { AK_MOOD, AK_ACT, AK_TONE, AK_SPACE, AK_NOTES, AK_DRONE, AK_AIR, AK_BASS, AK_AIRIS, AK_LEAVES, AK_ECHO,
        AK_DEPTH, AK_WIND, AK_MIST, AK_MELODY, AK_ARC,
-       AK_PAD = SC_EXT0, AK_BASS, AK_BASST, AK_DRONET, AK_NATURE, AK_NATVOL, AK_WILD3, AK_WILD4,
-       AK_PADMODE, AK_VOICING, AK_PADOCT, AK_RESTS, AK_ANIMAL, AK_ANIVOL, AK_CALLS };
+       AK_BASST = SC_EXT0, AK_DRONET, AK_RESTS, AK_SND4, AK_NATURE, AK_NATVOL, AK_WILD3, AK_WILD4,
+       AK_ANIMAL = SC_EXT0 + 12, AK_ANIVOL, AK_CALLS };
 static const int16_t AU_KNOB[SC_NKNOB][4] = {   /* lo, hi, step, default */
     {0, 4, 1, 0}, {0, 100, 1, 30}, {0, AU_NTONE - 1, 1, 0}, {0, 100, 1, 70},  /* Mood, Activity, Instrument, Cutoff */
-    {0, 100, 1, 55}, {0, 100, 1, 35}, {0, 100, 1, 30}, {0, 100, 1, 40},       /* Notes, Drone, Air, Pad */
+    {0, 100, 1, 55}, {0, 100, 1, 35}, {0, 100, 1, 30}, {0, 100, 1, 25},       /* Notes, Drone, Air, Bass */
     {0, 3, 1, FM_AIR_BREEZE}, {0, 100, 1, 45}, {0, 100, 1, 45}, {0, 100, 1, 15},   /* Air Type, Leaves, Echo, Warmth */
     {0, 100, 1, 35}, {0, 100, 1, 40}, {0, 1, 1, 0}, {0, 100, 1, 50},          /* Wind, Mist, Phrases, Tide */
     {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (the Key page: the glue's) */
-    {0, 6, 1, 0}, {0, 100, 1, 25}, {0, 2, 1, 0}, {0, 2, 1, 1},     /* Sound: Pad, Bass, Bass Type, Drone */
-    {0, 5, 1, 1}, {0, 100, 1, 35}, {0, 0, 0, 0}, {0, 0, 0, 0},                /* Wild: Nature (Brook), Nature Vol */    {0, 1, 1, 0}, {0, 1, 1, 0}, {0, 2, 1, 1}, {0, 1, 1, 0},                   /* Pad: Mode (Swells), Voicing (Close),
-                                                                               * Octave (Mid), Rests (On) */
+    {0, 2, 1, 0}, {0, 2, 1, 1}, {0, 1, 1, 0}, {0, 0, 0, 0},                   /* Sound: Bass Type, Drone, Rests (On) */
+    {0, 5, 1, 1}, {0, 100, 1, 35}, {0, 0, 0, 0}, {0, 0, 0, 0},                /* Wild: Nature (Brook), Nature Vol */
+    {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                   /* (no Pad page) */
     {0, SC_NAN - 1, 1, SC_AN_LOON}, {0, 100, 1, 45}, {0, 100, 1, 30}, {0, 0, 0, 0},   /* Fauna: Animals, Animal Vol,
                                                                                * Calls */
 };
@@ -59,24 +57,21 @@ static const float AU_MOOD_DAY[AU_NMOOD] = {-1.0f, 0.06f, 0.6f, 0.4f, 0.86f};
 static const int8_t AU_MOOD_SCALE[AU_NMOOD] = {-1, SC_YO, CD_MAJOR, CD_MINOR, CD_PHRYG};
 static const float AU_MOOD_KEY[AU_NMOOD] = {0.0f, 0.0f, 0.0f, -300.0f, -500.0f};
 static const sc_set_t AU_MOODS[AU_NMOOD][10] = {
-    {{AK_ACT, 30}, {AK_NOTES, 55}, {AK_DRONE, 35}, {AK_AIR, 30}, {AK_PADL, 40}, {AK_LEAVES, 45}, {AK_WIND, 35},
+    {{AK_ACT, 30}, {AK_NOTES, 55}, {AK_DRONE, 35}, {AK_AIR, 30}, {AK_ACT, 30}, {AK_LEAVES, 45}, {AK_WIND, 35},
      {AK_MIST, 40}, {AK_ECHO, 45}, {AK_DEPTH, 15}},
-    {{AK_ACT, 22}, {AK_NOTES, 50}, {AK_DRONE, 40}, {AK_AIR, 15}, {AK_PADL, 45}, {AK_LEAVES, 20}, {AK_WIND, 10},
+    {{AK_ACT, 22}, {AK_NOTES, 50}, {AK_DRONE, 40}, {AK_AIR, 15}, {AK_ACT, 22}, {AK_LEAVES, 20}, {AK_WIND, 10},
      {AK_MIST, 90}, {AK_ECHO, 60}, {AK_DEPTH, 30}},  /* (the morning: still, the mist on the water) */
-    {{AK_ACT, 35}, {AK_NOTES, 60}, {AK_DRONE, 30}, {AK_AIR, 30}, {AK_PADL, 35}, {AK_LEAVES, 55}, {AK_WIND, 30},
+    {{AK_ACT, 35}, {AK_NOTES, 60}, {AK_DRONE, 30}, {AK_AIR, 30}, {AK_ACT, 35}, {AK_LEAVES, 55}, {AK_WIND, 30},
      {AK_MIST, 0}, {AK_ECHO, 40}, {AK_DEPTH, 5}},  /* (the afternoon light, warm) */
-    {{AK_ACT, 45}, {AK_NOTES, 50}, {AK_DRONE, 35}, {AK_AIR, 60}, {AK_PADL, 50}, {AK_LEAVES, 100}, {AK_WIND, 90},
+    {{AK_ACT, 45}, {AK_NOTES, 50}, {AK_DRONE, 35}, {AK_AIR, 60}, {AK_ACT, 45}, {AK_LEAVES, 100}, {AK_WIND, 90},
      {AK_MIST, 0}, {AK_ECHO, 35}, {AK_DEPTH, 20}},  /* (the wind taking the leaves) */
-    {{AK_ACT, 15}, {AK_NOTES, 45}, {AK_DRONE, 50}, {AK_AIR, 20}, {AK_PADL, 50}, {AK_LEAVES, 25}, {AK_WIND, 15},
+    {{AK_ACT, 15}, {AK_NOTES, 45}, {AK_DRONE, 50}, {AK_AIR, 20}, {AK_ACT, 15}, {AK_LEAVES, 25}, {AK_WIND, 15},
      {AK_MIST, 30}, {AK_ECHO, 65}, {AK_DEPTH, 40}},  /* (the last light: sparse, low) */
 };
 static const uint8_t AU_TONE_SLOT[AU_NTONE] = {ZN_PIANO, ZN_RHODES, ZN_SINE, ZN_KALIMBA, ZN_MUSIC_BOX, ZN_VIBES, ZN_HANDPAN,
                                                ZN_HARP, FM_P_KOTO, ZN_MALLET, ZN_BELL, ZN_ICE, ZN_FURIN};
 static const char *const AU_TONE_NAME[AU_NTONE] = {"Piano", "Rhodes", "Sine", "Kalimba", "Music Box", "Vibes", "Handpan",
                                                    "Harp", "Koto", "Mallet", "Bell", "Ice", "Furin"};
-#define AU_NPAD 7
-static const uint8_t AU_PAD_SLOT[AU_NPAD] = {ZN_AURORA, ZN_ABYSS, ZN_GLASS_PAD, ZN_CHOIR, ZN_STRINGS, ZN_BREATH, ZN_SOFT_SWELL};
-static const char *const AU_PAD_NAME[AU_NPAD] = {"Aurora", "Abyss", "Glass", "Choir", "Strings", "Breath", "Soft"};
 static const uint8_t AU_BASS_SLOT[3] = {ZN_SUB_BASS, ZN_PULSE_BASS, ZN_GROWL_BASS};
 static const char *const AU_BASS_NAME[3] = {"Sub", "Pulse", "Growl"};
 static const uint8_t AU_DRONE_SLOT[3] = {ZN_DARK_DRONE, ZN_DEEP_PAD, ZN_SOFT_PAD};
@@ -563,16 +558,11 @@ static void au_bass_step(void)                  /* (as Boreal's: the chord's roo
     fm_voice(AU_ID_BASS + au.bass.bank, 7, c, 100, 64, 0);
     au.basses++;
 }
-static void au_swell_note(int k, int vel, float pos)   /* a swell: the chord sounding, from k up */
-{
-    cd_swell_chord(k, vel, pos, 7000);
-    au.swells++;
-}
 static void au_mix_levels(void)
 {
     fm_part_level(1, au.kv[AK_NOTES]);
     fm_part_level(3, au.kv[AK_NOTES]);
-    fm_part_level(4, au.kv[AK_PADL]);
+    fm_part_level(4, 0);                              /* (no pad) */
     fm_part_level(7, au.kv[AK_BASS]);
     cd_drone_level(au.kv[AK_DRONE]);
     fm_bed(FM_BED_WIND, au.kv[AK_AIR]);
@@ -626,7 +616,6 @@ SC_SMALL static void au_enter(uint32_t seed, int16_t *kv)
     fm_part_patch(1, AU_TONE_SLOT[kv[AK_TONE] % AU_NTONE]);
     fm_part_patch(2, AU_DRONE_SLOT[kv[AK_DRONET] % 3]);
     fm_part_patch(3, ZN_MALLET);                      /* the geese's chime */
-    fm_part_patch(4, AU_PAD_SLOT[kv[AK_PAD] % AU_NPAD]);
     fm_part_patch(5, ZN_RIN);
     fm_part_patch(7, AU_BASS_SLOT[kv[AK_BASST] % 3]);
     fm_part_release(1, 3200);
@@ -639,7 +628,7 @@ SC_SMALL static void au_enter(uint32_t seed, int16_t *kv)
     fm_part_cutoff(2, kv[AK_SPACE]);                  /* the drone's Cutoff */
     au_mix_levels();
     cd_drone(1);
-    cd_pad_set(kv[AK_PADMODE], kv[AK_VOICING], kv[AK_PADOCT]);
+    cd_pad_set(0, 0, 1);                              /* (no pad) */
     cd.no_rests = kv[AK_RESTS] == 1;
     fm_tape(0);
     fm_bed_style(FM_BED_WIND, kv[AK_AIRIS]);
@@ -672,8 +661,6 @@ static void au_gust(float dir)
     au.gust_dir = dir;
     au.gusts++;
     au.spawn += 6.0f;                              /* (a flurry torn loose) */
-    if (!cd_quiet())
-        au_swell_note(-100, 60, dir > 0.0f ? 0.3f : 0.7f);   /* (where the Pad page puts it) */
 }
 
 static void au_step(uint32_t dt_ms)
@@ -771,7 +758,7 @@ SC_SMALL static void au_key(int key, int on)
             else {
                 static const uint8_t BK_W[FM_NBLACK - 1] = {0, 2, 3, 5, 7, 8, 10, 12, 13, 15};
                 float x = 12.0f + 216.0f * (float)BK_W[b] / (float)(FM_NWHITE - 1);
-                au_swell_note(AU_KLO - 3 + BK_W[b], 82, x / 240.0f);
+                cd_note_key(AU_KLO - 3 + BK_W[b], x / 240.0f, 0.7f, 3500, 1, 0u);   /* (a low note) */
             }
             au.keys++;
             return;
@@ -812,19 +799,17 @@ SC_SMALL static void au_knob(int i, int32_t e)
         fm_bed_style(FM_BED_WIND, au.kv[i]);
         return;
     }
-    if (i >= AK_PADMODE && i <= AK_RESTS) {       /* the Pad page: lists, round */
+    if (i == AK_RESTS) {                          /* (on, off: round) */
         sc_knob_wrap(&au.kv[i], e, AU_KNOB[i][0], AU_KNOB[i][1]);
-        cd_pad_set(au.kv[AK_PADMODE], au.kv[AK_VOICING], au.kv[AK_PADOCT]);
         cd.no_rests = au.kv[AK_RESTS] == 1;
         return;
     }
-    if (i == AK_TONE || i == AK_MELODY || i == AK_PAD || i == AK_BASST || i == AK_DRONET || i == AK_NATURE ||
+    if (i == AK_TONE || i == AK_MELODY || i == AK_BASST || i == AK_DRONET || i == AK_NATURE ||
         i == AK_ANIMAL) {
         sc_knob_wrap(&au.kv[i], e, AU_KNOB[i][0], AU_KNOB[i][1]);
         switch (i) {
         case AK_TONE: fm_part_patch(1, AU_TONE_SLOT[au.kv[i] % AU_NTONE]); break;
         case AK_MELODY: cd_melody(au.kv[i] == 1); break;
-        case AK_PAD: fm_part_patch(4, AU_PAD_SLOT[au.kv[i] % AU_NPAD]); break;
         case AK_BASST:
             fm_part_patch(7, AU_BASS_SLOT[au.kv[i] % 3]);
             au.bass.cents = 1e9f;
@@ -845,7 +830,7 @@ SC_SMALL static void au_knob(int i, int32_t e)
     case AK_ECHO: cd_echo_amount((float)au.kv[AK_ECHO] * 0.01f); break;
     case AK_ARC: cd_arc_amount((float)au.kv[AK_ARC] * 0.01f); break;
     case AK_DEPTH: au_depth_send(); break;
-    case AK_NOTES: case AK_DRONE: case AK_AIR: case AK_PADL: case AK_BASS: au_mix_levels(); break;
+    case AK_NOTES: case AK_DRONE: case AK_AIR: case AK_BASS: au_mix_levels(); break;
     case AK_NATVOL: au_nature(); break;
     default: break;
     }
@@ -853,11 +838,10 @@ SC_SMALL static void au_knob(int i, int32_t e)
 
 SC_SMALL static void au_knob_text(int i, char *name, char *val)
 {
-    static const char *const N[SC_NKNOB] = {"Mood", "Activity", "Instrument", "Cutoff", "Notes", "Drone", "Air", "Pad",
+    static const char *const N[SC_NKNOB] = {"Mood", "Activity", "Instrument", "Cutoff", "Notes", "Drone", "Air", "Bass",
                                             "Air Type", "Leaves", "Echo", "Warmth", "Wind", "Mist", "Phrases",
-                                            "Tide", 0, 0, 0, 0, "Pad", "Bass", "Bass Type", "Drone Type", "Nature",
-                                            "Nature Vol", 0, 0, "Pad Mode", "Voicing", "Pad Octave", "Rests", "Animals",
-                                            "Animal Vol", "Calls", 0};
+                                            "Tide", 0, 0, 0, 0, "Bass Type", "Drone Type", "Rests", 0, "Nature",
+                                            "Nature Vol", 0, 0, 0, 0, 0, 0, "Animals", "Animal Vol", "Calls", 0};
     static const char *const AIR[4] = {"Soft", "Leaves", "Leaves", "Insects"};
     if (i < 0 || i >= SC_NKNOB || !N[i] || AU_KNOB[i][1] <= AU_KNOB[i][0]) {
         name[0] = val[0] = 0;
@@ -869,13 +853,9 @@ SC_SMALL static void au_knob_text(int i, char *name, char *val)
     case AK_TONE: copy_str(val, AU_TONE_NAME[au.kv[i] % AU_NTONE], 11); break;
     case AK_AIRIS: copy_str(val, AIR[au.kv[i] & 3], 11); break;
     case AK_MELODY: copy_str(val, au.kv[i] ? "Loops" : "Free", 11); break;
-    case AK_PAD: copy_str(val, AU_PAD_NAME[au.kv[i] % AU_NPAD], 11); break;
     case AK_BASST: copy_str(val, AU_BASS_NAME[au.kv[i] % 3], 11); break;
     case AK_DRONET: copy_str(val, AU_DRONE_NAME[au.kv[i] % 3], 11); break;
     case AK_NATURE: copy_str(val, AU_NAT_NAME[au.kv[i] % 6], 11); break;
-    case AK_PADMODE: copy_str(val, au.kv[i] ? "Held" : "Swells", 11); break;
-    case AK_VOICING: copy_str(val, au.kv[i] ? "Wide" : "Close", 11); break;
-    case AK_PADOCT: copy_str(val, au.kv[i] == 0 ? "Low" : au.kv[i] == 1 ? "Mid" : "High", 11); break;
     case AK_RESTS: copy_str(val, au.kv[i] ? "Off" : "On", 11); break;
     case AK_ANIMAL: copy_str(val, SC_AN_NAME[au.kv[i] % SC_NAN], 11); break;
     case AK_BASS: if (!au.kv[i]) { copy_str(val, "Off", 11); break; } itoa_u((uint32_t)au.kv[i], val); break;

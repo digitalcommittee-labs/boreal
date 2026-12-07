@@ -1,12 +1,12 @@
 # Automne: the boreal forest in autumn; leaves fall (one landing on the water a note and its ripple), gusts tear
-# flurries loose with a swell, a loon on the lake, geese now and then; seven pages
+# flurries loose, a loon on the lake, geese now and then; seven pages
 wait 800
 spin PRESET 1
 wait 2500
 expect scene 1
 expect knob2 0
 expect part1 121
-expect npage 9
+expect npage 8
 expect textfit 0
 wav automne_natural.wav
 wait 60000
@@ -31,7 +31,7 @@ wavstop
 turn ALGO 1
 wait 40000
 shot automne_dusk.png
-# keys: a note, a ripple and leaves; a swell; a gust
+# keys: a note, a ripple and leaves; a low note; a gust
 tapkey w6
 tapkey b4
 tapkey b10

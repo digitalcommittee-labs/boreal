@@ -9,10 +9,9 @@ expect page 9
 spin K1 40
 wait 200
 expect bpm 120
-# Sync: 1/8 (a note waits for the next eighth: 250 ms at 120)
-spin K2 2
-# Chords every 2 bars (4 s at 120), on the bar
-spin K3 3
+# as made: Sync 1/8 (a note waits for the next eighth: 250 ms at 120), Chords every 2 bars (4 s at 120), on the bar
+expect sync 2
+expect chordset 3
 wait 200
 expect knob36 0
 tap LFO
@@ -24,6 +23,8 @@ wavstop
 expect chords >12
 expect chords <17
 expect scnotes >10
+# each new chord heard on its bar (the instrument, soft)
+expect marks >5
 # Phrase: 8 bars (16 s)
 tap EDIT
 wait 200

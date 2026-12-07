@@ -730,6 +730,12 @@ static int expect(const char *what, const char *val)
         got = (long)cd.chords;
     else if (!strcmp(what, "phrases"))
         got = (long)cd.phrases;
+    else if (!strcmp(what, "marks"))            /* chords heard on their bar (the instrument, soft) */
+        got = (long)cd.marks;
+    else if (!strcmp(what, "sync"))             /* the grid as set (0 off .. 4) and the chords' bars as set (0 free) */
+        got = (long)PROJ_SYNC();
+    else if (!strcmp(what, "chordset"))
+        got = (long)PROJ_CHORDS();
     else if (!strcmp(what, "padon"))            /* the held pad sounding: its notes (0: none); the drone on */
         got = cd.pad_on ? cd.pad_n : 0;
     else if (!strcmp(what, "droneon"))
