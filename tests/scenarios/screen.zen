@@ -36,7 +36,7 @@ tapkey b9
 wait 20000
 expect stale 0
 expect race 0
-# FX the next page (round), tabs over the bar; only the buttons with a use dim (FX, SEL, SEQ, GLO,
+# the pages' tabs over the bar; only the buttons with a use dim (FX, SEL, SEQ, GLO,
 # PLAY, SAVE, HOME, the octaves), the rest dark (REC, EDIT, ENV, ARP, LFO); no flash on the keys
 expect ledFX 1
 expect ledEDIT 0
@@ -48,26 +48,37 @@ expect ledSEL 1
 expect ledARP 0
 expect ledSEQ 1
 expect ledLFO 1
-tap FX
-tap FX
-expect knob14 0
-tap FX
-tap FX
-tap FX
-tap FX
-tap FX
-tap FX
-expect knob14 0
-tap FX
-# (the first press went to the second tab) with the bar not shown, FX shows the first page; the
-# next press the second
-wait 4000
-tap FX
+# SELECT: the pages left to right, round (the bar hidden: shown where it was); FX: the FX page
+spin SELECT 1
+wait 100
+expect page 0
+spin SELECT 1
+wait 100
+expect page 1
+spin SELECT 1
+wait 250
+spin SELECT 1
+wait 250
+spin SELECT 1
+wait 250
+spin SELECT 1
+wait 250
+spin SELECT 1
+wait 250
+spin SELECT 1
+wait 250
 expect page 0
 tap FX
-expect page 1
+wait 100
+expect page 5
+spin SELECT 1
+wait 250
+spin SELECT 1
+wait 250
+expect page 0
 wait 4000
-tap FX
+spin SELECT 1
+wait 100
 expect page 0
 # HOME tapped: the status card (battery, scene, mood) for 3 s; the scene goes on (held: the instrument)
 tap HOME

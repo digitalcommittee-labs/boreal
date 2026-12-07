@@ -1,71 +1,83 @@
-# the Key page (FX's fourth): Key, Scale (Mood, Yo, In, Min'yo, Major, Minor, Phrygian), Chord (Triad, Fifth,
-# Seventh), Harmony (Free, Held): one setting for every mood and scene, kept across a power-off, back to Mood with
-# the reset
-wait 800
+# the Key page (SELECT's third): Key (C..B), Range (Major, Minor, Pentatonic, Blues, Phrygian, each Triad, Fifth,
+# 7th), Octave (-2 .. +2, every note of the scene): one setting for every scene, kept across a power-off, back to
+# C Pentatonic Triad with the reset
+wait 2300
 expect scene 0
-expect west 0
+expect west 4
 expect chordtones 3
-# (the chords free on the Tempo page: a progression's own pace, 10..28 s a chord)
+expect octave 0
+# (the chords free on the Tempo page: their own pace, 10..28 s a chord)
 tap EDIT
 wait 200
 spin K3 -3
 wait 200
 expect chordset 0
 tap EDIT
+wait 200
+tap EDIT
 wait 3500
-tap FX
-tap FX
-tap FX
-tap FX
-wait 300
-expect page 3
-spin K1 3
+spin SELECT 1
+wait 250
+spin SELECT 1
+wait 250
+spin SELECT 1
+wait 250
+expect page 2
+spin K1 2
 wait 300
 expect tonic 2
-# the seven-note scales: Major, Minor, Phrygian (the conductor's own)
-spin K2 4
+# Range: Major Triad (back six), Fifth, 7th; Minor; Phrygian (the last); Blues; Pentatonic again
+spin K2 -6
 wait 1500
 expect west 1
 expect chordtones 3
 spin K2 1
-wait 1500
-expect west 2
-spin K2 1
-wait 1500
-expect west 3
-# chords: Fifth (two notes), Seventh (four)
-spin K3 1
 wait 300
 expect chordtones 2
-spin K3 1
+spin K2 1
 wait 300
 expect chordtones 4
+spin K2 1
+wait 1500
+expect west 2
+expect chordtones 3
+spin K2 -4
+wait 1500
+expect west 3
+spin K2 -5
+wait 1500
+expect west 5
+expect chordtones 3
+spin K2 -2
+wait 1500
+expect west 4
+expect chordtones 2
+spin K2 -1
+wait 300
+expect chordtones 3
+# Octave: up one (every note an octave higher), down again
 spin K3 1
 wait 300
-expect chordtones 3
-# Held: the home chord
-spin K4 1
+expect octave 1
+spin K3 -1
 wait 300
-expect chord 0
-# Harmony: Free again (two choices: Free, Held; the progressions gone)
-spin K4 1
-wait 300
-expect chordtones 3
+expect octave 0
 # the other scene keeps it
 midi C0 01 00
 wait 2500
 expect scene 1
 expect tonic 2
-expect chordtones 3
+expect west 4
 # kept across a power-off
 wait 25000
 reboot
-wait 800
+wait 2500
 expect tonic 2
-# the reset: as the mood has it again
+# the reset: C Pentatonic Triad again
 press SAVE
 wait 3500
 release SAVE
-wait 1500
-expect west 0
+wait 2500
+expect tonic 0
+expect west 4
 expect chordtones 3

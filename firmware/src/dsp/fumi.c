@@ -16,6 +16,7 @@
 #include "fm6_core.c"
 #include "fm6_patch.c"
 #include "reverb.c"
+#include "delay.c"
 #include "fumi_patches.h"
 #define ZN_PATCH_DATA
 #include "zen_patches.h"
@@ -93,17 +94,18 @@ void fm_param_text(int p, int v, char *b)
 
 /* ----------------------------------------------------------- commands --- */
 enum { C_SET, C_KEY, C_NOTE, C_ORN, C_BEND, C_PANIC, C_PATCH, C_VOICE, C_VOICE_OFF, C_PART, C_GLIDE, C_BED, C_BED_MOD, C_BED_STYLE,
-       C_VOICE_ALL_OFF, C_TAPE, C_SCENE_GAIN, C_FROG, C_DEPTH, C_DROP, C_CALL };
+       C_VOICE_ALL_OFF, C_TAPE, C_SCENE_GAIN, C_FROG, C_DEPTH, C_DROP, C_CALL, C_FX };
 typedef struct {
     uint8_t c, a;
     int16_t b;
     float f;
     uint8_t part, vel, pan, what;                 /* C_VOICE: part, velocity, pan; C_PART: what (PART_*) */
 } cmd_t;
-enum { PART_PATCH, PART_RELEASE, PART_LEVEL, PART_KEEP, PART_CUTOFF };
+enum { PART_PATCH, PART_RELEASE, PART_LEVEL, PART_KEEP, PART_CUTOFF, PART_RESO, PART_SEND };
 #define QN 128u
 static cmd_t q[QN];
 static volatile uint32_t q_w, q_r;
+static void fx_cmd(int which, int v);
 static cmd_t *post_slot(uint32_t c, int a, int b, float f)   /* fill the rest, then post_commit */
 {
     uint32_t w = q_w;
@@ -154,6 +156,9 @@ void fm_part_release(int part, int ms) { post_part(part, PART_RELEASE, ms); }
 void fm_part_level(int part, int pct) { post_part(part, PART_LEVEL, pct); }
 void fm_part_keep(int part, int on) { post_part(part, PART_KEEP, on); }
 void fm_part_cutoff(int part, int pct) { post_part(part, PART_CUTOFF, pct); }
+void fm_part_reso(int part, int pct) { post_part(part, PART_RESO, pct); }
+void fm_part_send(int part, int on) { post_part(part, PART_SEND, on); }
+void fm_fx(int which, int v) { post(C_FX, which, v, 0.0f); }
 void (*fm_voice_tap)(int id, int part, float cents, int vel, int dur_ms);
 void (*fm_voice_off_tap)(int id);
 void fm_voice(int id, int part, float cents, int vel, int pan, int dur_ms)
@@ -260,8 +265,10 @@ typedef struct {
     float yo_mult;                                /* the release multiplier per sample (part 0: yo_mult) */
     float level;
     uint8_t keep;                                 /* its held notes are never stolen (a drone) */
-    float lp;                                     /* its low pass (two poles), the coefficient: 1 open (a scene's
-                                                   * Cutoff on the drone) */
+    float lp;                                     /* its low pass: 1 open (a scene's Cutoff on the pad), else on */
+    float f_tgt, f_cur, res, a1, a2, a3;          /* that low pass (a state-variable filter): its cutoff (Hz) aimed at,
+                                                   * where it glides now, its resonance (0..1), coefficients */
+    uint8_t send;                                 /* a scene's: through its FX (delay, reverb), else dry (the bass) */
 } part_t;
 static part_t parts[FM_NPART];
 #define patch (parts[0].pat)                     /* the instrument's patch (P_VOICE) */
@@ -315,6 +322,9 @@ static float tape_target, tape_amt, tape_lp[2], tape_hp[2], tape_env, tape_wow, 
 static float depth_target, depth_amt, depth_a = 1.0f, depth_lp[2][2];
 static uint32_t tape_rnd = 0x3C6EF372u;
 static float mix[2][BLK];                         /* left, right */
+static float fxb[2][BLK];                         /* a scene's FX bus: the parts sent through its delay and reverb */
+static int fx_on;                                 /* a scene's FX (its own routing), else the instrument's reverb */
+static float fx_rev_wet = 0.8f, fx_dly_wet;
 
 static float frand(void)                          /* -1 .. 1 */
 {
@@ -702,9 +712,18 @@ static void part_cmd(int part, int what, int v)
     case PART_KEEP: pt->keep = (uint8_t)(v != 0); break;
     case PART_CUTOFF: {                           /* 0..99: 40 Hz .. 5 kHz (exponential); 100 open */
         float f = 40.0f * fm_expf(0.0482831f * (float)(v < 0 ? 0 : v > 100 ? 100 : v));
-        pt->lp = v >= 100 ? 1.0f : 1.0f - fm_expf(-6.2831853f * f / FM_SR);
+        if (v >= 100)
+            pt->lp = 1.0f;
+        else {
+            if (pt->lp >= 1.0f)
+                pt->f_cur = 5000.0f;              /* (closing from open: gliding down from the top) */
+            pt->lp = 0.0f;
+            pt->f_tgt = f;
+        }
         break;
     }
+    case PART_RESO: pt->res = (float)(v < 0 ? 0 : v > 100 ? 100 : v) * 0.01f; break;
+    case PART_SEND: pt->send = (uint8_t)(v != 0); break;
     default: break;
     }
 }
@@ -772,6 +791,8 @@ void fm_init(void)
     tuning_defaults(&tun);
     bend_init(&bend);
     plate_init();
+    delay_init();
+    fx_on = 0;
     bed_init();
     tape_target = tape_amt = tape_env = tape_wow = 0.0f;
     tape_lp[0] = tape_lp[1] = tape_hp[0] = tape_hp[1] = 0.0f;
@@ -809,6 +830,9 @@ void fm_init(void)
     for (i = 0; i < FM_NPART; i++) {
         parts[i].level = 1.0f;
         parts[i].lp = 1.0f;
+        parts[i].f_tgt = parts[i].f_cur = 5000.0f;
+        parts[i].res = 0.0f;
+        parts[i].send = 1;
         parts[i].keep = 0;
         part_cmd(i, PART_PATCH, 0);
         part_cmd(i, PART_RELEASE, 2000);
@@ -887,6 +911,7 @@ static void drain(void)
         case C_DROP: bed_drop(c.vel, c.pan, c.what); break;
         case C_CALL: calls_go(c.a, c.b & 127, c.b >> 7); break;
         case C_TAPE: tape_target = (float)c.b * 0.01f; break;
+        case C_FX: fx_cmd(c.a, c.b); break;
         case C_DEPTH: depth_target = (float)c.b * 0.01f; break;
         case C_SCENE_GAIN:                         /* the scenes' loudness over the level (smoothed with it) */
             scene_g = (float)c.b * 0.01f;
@@ -970,16 +995,55 @@ static void controls_block(void)
     }
 }
 
+static int fx_rev_type, fx_rev_len = 60;
+static void fx_cmd(int which, int v)
+{
+    switch (which) {
+    case FX_ON:
+        fx_on = v != 0;
+        if (!fx_on) {
+            delay_init();
+            plate_size((float)par[P_REV_SIZE] * 0.01f);   /* (the instrument's reverb as it was) */
+        }
+        break;
+    case FX_REV_WET: fx_rev_wet = (float)(v < 0 ? 0 : v > 100 ? 100 : v) * 0.01f; break;
+    case FX_DLY_WET: fx_dly_wet = (float)(v < 0 ? 0 : v > 100 ? 100 : v) * 0.01f; break;
+    case FX_REV_TYPE: fx_rev_type = v; plate_type(fx_rev_type, (float)fx_rev_len * 0.01f); break;
+    case FX_REV_LEN: fx_rev_len = v; plate_type(fx_rev_type, (float)fx_rev_len * 0.01f); break;
+    case FX_DLY_MS: delay_time_ms(v); break;
+    case FX_DLY_FB: delay_feedback((float)v * 0.01f); break;
+    default: break;
+    }
+}
+static void parts_filter_block(void)              /* each filtered part's cutoff gliding (~5 ms), its coefficients */
+{
+    int i;
+    for (i = 0; i < FM_NPART; i++) {
+        part_t *pt = &parts[i];
+        float w, g, k;
+        if (pt->lp >= 1.0f)
+            continue;
+        pt->f_cur += (pt->f_tgt - pt->f_cur) * 0.12f;
+        w = 3.14159265f * pt->f_cur / FM_SR;      /* (<= 0.36: tan by its series) */
+        g = w + w * w * w * (1.0f / 3.0f) + w * w * w * w * w * (2.0f / 15.0f);
+        k = 2.0f - 1.9f * pt->res;                /* (resonance: Q 0.5 .. 10) */
+        pt->a1 = 1.0f / (1.0f + g * (g + k));
+        pt->a2 = g * pt->a1;
+        pt->a3 = g * pt->a2;
+    }
+}
 static void render_voices(void)
 {
     int i, k, nv = 0;
     float vib = vib_cur * fm_sin_turns(vib_ph);
+    parts_filter_block();
     for (i = 0; i < FM_NVOICE; i++) {
         voice_t *v = &vc[i];
         const part_t *pt = &parts[v->part];
         const uint8_t *pp = pt->pat;
         int32_t bus[BLK];
         float cents, g0, g1, dg, g, pk = 0.0f, pl = v->pl, pr = v->pr;
+        float *dl = fx_on && pt->send ? fxb[0] : mix[0], *dr = fx_on && pt->send ? fxb[1] : mix[1];
         if (!v->live)
             continue;
         if (v->down && v->dur >= 0) {             /* a scene note's own length */
@@ -1035,14 +1099,16 @@ static void render_voices(void)
             float x = (float)bus[k] * (1.0f / 16777216.0f), y = x - v->dc;
             v->dc += y * (1.0f / 1024.0f);         /* ~7 Hz: FM leaves sidebands at 0 Hz */
             g += dg;
-            if (pt->lp < 1.0f) {                   /* (its part's low pass: the drone's Cutoff) */
-                v->lp1 += pt->lp * (y - v->lp1);
-                v->lp2 += pt->lp * (v->lp1 - v->lp2);
-                y = v->lp2;
+            if (pt->lp < 1.0f) {                   /* (its part's low pass: the pad's Cutoff and Resonance; lp1, lp2
+                                                    * the filter's two states) */
+                float v3 = y - v->lp2, v1 = pt->a1 * v->lp1 + pt->a2 * v3, v2 = v->lp2 + pt->a2 * v->lp1 + pt->a3 * v3;
+                v->lp1 = fm_flush(2.0f * v1 - v->lp1);
+                v->lp2 = fm_flush(2.0f * v2 - v->lp2);
+                y = v2;
             }
             y *= g;
-            mix[0][k] += y * pl;
-            mix[1][k] += y * pr;
+            dl[k] += y * pl;
+            dr[k] += y * pr;
             if (fm_fabsf(y) > pk)
                 pk = fm_fabsf(y);
             if (k == BLK - 1) {
@@ -1062,7 +1128,7 @@ static void render_voices(void)
         }
         if (fm_fabsf(steal_tail[0]) + fm_fabsf(steal_tail[1]) < 1e-7f)
             steal_tail[0] = steal_tail[1] = 0.0f;
-    }
+    }   /* (a stolen voice's tail: always dry: ~5 ms) */
     fm_nvoices = (uint8_t)nv;
 }
 
@@ -1091,18 +1157,34 @@ static void render_block(int32_t *out, float gain)
     dlv = 0.0f;
 #endif
     for (k = 0; k < BLK; k++)
-        mix[0][k] = mix[1][k] = 0.0f;
+        mix[0][k] = mix[1][k] = fxb[0][k] = fxb[1][k] = 0.0f;
     controls_block();
     render_voices();
     bed_control();
     bed_render(mix[0], mix[1]);
     level_cur = lv1;
     for (k = 0; k < BLK; k++) {
-        float ml = tone(0, mix[0][k]), mr = tone(1, mix[1][k]), wl, wr, l, r;
-        reverb((ml + mr) * 0.5f * rev_send * 0.5f, &wl, &wr);
+        float ml, mr, wl, wr, l, r;
+        if (fx_on) {                               /* a scene: its FX bus through the delay, then the reverb (each
+                                                    * dry/wet), with the dry rest (the bass, the nature) */
+            float xl = fxb[0][k], xr = fxb[1][k], el, er, dd = 1.0f - 0.45f * fx_dly_wet * fx_dly_wet,
+                  rd = 1.0f - 0.3f * fx_rev_wet * fx_rev_wet;
+            delay_tick((xl + xr) * 0.5f, &el, &er);
+            xl = xl * dd + el * fx_dly_wet * 0.9f;
+            xr = xr * dd + er * fx_dly_wet * 0.9f;
+            reverb((xl + xr) * 0.5f * 0.29f, &wl, &wr);
+            ml = tone(0, mix[0][k] + xl * rd + wl * fx_rev_wet * 0.7f);
+            mr = tone(1, mix[1][k] + xr * rd + wr * fx_rev_wet * 0.7f);
+            l = ml;
+            r = mr;
+        } else {
+            ml = tone(0, mix[0][k]);
+            mr = tone(1, mix[1][k]);
+            reverb((ml + mr) * 0.5f * rev_send * 0.5f, &wl, &wr);
+            l = ml + wl;
+            r = mr + wr;
+        }
         lv += dlv;
-        l = ml + wl;
-        r = mr + wr;
         if (tape_amt > 0.001f) {                   /* tape: softened, a little saturated, and a ducked hiss */
             float a = 1.0f - 0.72f * tape_amt, drive = 1.0f + 1.5f * tape_amt, h, n, duck;
             tape_lp[0] += a * (l - tape_lp[0]);    /* ~16 kHz down to ~4 kHz */

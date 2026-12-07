@@ -100,7 +100,7 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
     <h2>Start here</h2>
     <ul>
       <li>Press <b>Switch on</b> on the panel. It plays by itself: you never need to touch anything.</li>
-      <li>Turn <b>PRESETS</b> to change the scene, and <b>ALGORITHM</b> to change the mood.</li>
+      <li>Turn <b>PRESETS</b> to change the scene, and <b>SELECT</b> to step through the pages of settings.</li>
       <li>Press <b>PLAY</b> to stop the music or start it again, and try the white keys: they play along with the scene.</li>
     </ul>
   </section>
@@ -113,23 +113,26 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
     <h2>In a scene (the ambient mode)</h2>
     <ul>
       <li><b>PRESETS</b>: the scene (Boreal: a winter night; Automne: the boreal forest in autumn).</li>
-      <li><b>ALGORITHM</b>: the mood (the time of day and the feel).</li>
-      <li><b>SELECT</b>: Activity, how busy the scene is (petals, koi food or fireflies, and so how many notes).</li>
+      <li><b>SELECT</b>: the pages, left to right, round: <b>Main</b>, <b>Mix</b>, <b>Key</b>, <b>Sound</b>, <b>Nature</b>, <b>FX</b>, <b>Elements</b>.</li>
       <li><b>KNOB 1–4</b>: the four settings on the page that's showing.</li>
-      <li><b>FX</b>: show the knob pages and step through them.
-        <b>SEL</b> goes back a page. The <b>Volume</b> page: Notes, Pad, Air, Bass (a low drone, 0 = off). <b>Sound</b>: Bass Type (Sub, Pulse, Growl),
-        Pad Type (Dark, Deep, Soft, Aurora, Abyss, Glass, Choir, Strings, Breath, Organ, Halo, Brass, Tape, Hollow, Metal, Tremolo), Rests (On: the notes rest now and then; Off: never). <b>Wild</b>: Nature (Fire, Lake Ice, Brook,
-        Trickle, Deep), Nature Vol. <b>Fauna</b>: Animals (Owl, Loon, Wolf, Bullfrog, All), Animal
-        Vol (their own volume), Calls (how often). The first page's fourth knob is the pad's <b>Cutoff</b> (100 = open) (the reverb stays at 80 in the scenes). <b>EDIT</b> opens the <b>Tempo</b> page: Tempo (or a MIDI clock's), Sync (the leaves' and flakes' notes on a 1/4, 1/8, 1/16 or 1/8 triplet grid; 1/8 as made), Chords (every 1/2 bar to 64 bars, or free; 2 bars as made: each new chord is heard softly on its bar), Phrase (every 1 to 64 bars the music turns over). <b>EDIT</b> again opens the <b>Chords</b> page: the pad's chords, played in order and looped. Chord (which one, 1 to 8), Root (the note and its octave, C2 to B5, as on a keyboard; Off ends the list there), Type (Maj Triad, Min Triad, Maj 7, Min 7, Fifth), Length (1 to 64 bars). Example: A3 Min Triad 4 bars, F3 Maj Triad 4 bars, C3 Maj Triad 4 bars, G3 Maj Triad 4 bars. The pad and the bass play them; the falling leaves' and flakes' notes keep the Key page's scale. <b>EDIT</b> a third time: away. Pages in order: the scene's, Volume, Music, Key, Sound, then Nature, Wild and Fauna together at the end. Automne has them too. The Key page:
-        Scale (Yo, In, Min'yo, Major, Minor, Phrygian), Chord (Triad, Fifth, Seventh) and Harmony (Free, Held): the notes' own chords. Instruments for the
-        notes: Piano, Rhodes, Sine, Kalimba, Music Box, Vibes, Handpan, Harp, and more. The bass is felt best on
-        headphones.</li>
+      <li><b>FX</b>: straight to the FX page.</li>
+      <li>The pages:
+        <ul>
+          <li><b>Main</b>: Cutoff and Resonance (the pad's filter; 100 = open), Reverb and Delay (how much of each: dry to wet, on the notes and the pad; the bass always dry).</li>
+          <li><b>Mix</b>: Note, Pad, Bass, Texture (the air's hiss): their volumes.</li>
+          <li><b>Key</b>: Key (C to B), Range (Major, Minor, Pentatonic, Blues or Phrygian, each with Triad, Fifth or 7th chords), Octave (every note, −2 to +2).</li>
+          <li><b>Sound</b>: Note (Ice, Piano, Rhodes, Sine, Kalimba, Music Box, Vibes, Handpan, Harp, Bell, Furin, Mallet, Koto), Pad (Dark, Deep, Soft, Aurora, Abyss, Glass, Choir, Strings, Breath, Organ, Halo, Brass, Tape, Hollow, Metal, Tremolo), Bass (Sub, Pulse, Growl), Texture.</li>
+          <li><b>Nature</b>: Nature (Fire, Lake Ice, Brook, Trickle, Deep) and its volume, Animals (Owl, Loon, Wolf, Bullfrog, All) and their volume; they call at random.</li>
+          <li><b>FX</b>: Reverb (Plate, Room, Hall, Cathedral, Shimmer, Dark), Length, Time (the ping-pong delay, on the tempo: 1/16 to 1/2, dotted and triplets), Feedback.</li>
+          <li><b>Elements</b>: Wind (how often it gusts), Gusts (how strong: a gust opens the pad's Cutoff, so lower the Cutoff to hear it), Activity (how many leaves and flakes, and so notes), Rests (the notes' silences now and then).</li>
+        </ul></li>
+      <li><b>EDIT</b>: the <b>Tempo</b> page: Tempo (or a MIDI clock's), Sync (the notes on a 1/4, 1/8, 1/16 or 1/8 triplet grid), Chords (every 1/2 bar to 64 bars, or free), Phrase (every 1 to 64 bars the music turns over). <b>EDIT</b> again: the <b>Chords</b> page, the pad's chords in order, looped: Chord (1 to 8), Root (C2 to B5; Off ends the list there), Type (Maj Triad, Min Triad, Maj 7, Min 7, Fifth), Length (1 to 64 bars). <b>EDIT</b> a third time: away. The bass is felt best on headphones.</li>
       <li><b>GLO</b>: painted look or pixel art.</li>
       <li><b>ENV</b>: the panel's lights: on, auto (out after 30 s untouched) or off.</li>
       <li><b>PLAY</b>: Play / Stop. Stop fades every sound out: the notes, the pad, the bass, the nature, the air and the animals (the picture goes on). Play starts again from the first bar (the Chords page's first chord). MIDI Start and Stop do the same.</li>
       <li><b>HOME</b>
         <ul>
-          <li>Tap: the battery, the lights, the scene and the mood.</li>
+          <li>Tap: the battery, the lights and the scene.</li>
           <li>Hold: the koto instrument (below); hold again to come back.</li>
         </ul></li>
       <li><b>SEQ</b>: the sleep timer, from 15 minutes to 8 hours.</li>
@@ -216,7 +219,7 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
         <tr><th scope="row"><kbd>↑</kbd> / <kbd>↓</kbd></th><td>SELECT</td>
           <td>Activity: how busy the scene is</td><td>本数 (the key)</td></tr>
         <tr><th scope="row"><kbd>Esc</kbd></th><td>HOME</td>
-          <td>Tap: battery, scene and mood. Hold: to the koto</td><td>Tap: the home page. Hold: back to the scene</td></tr>
+          <td>Tap: battery and scene. Hold: to the koto</td><td>Tap: the home page. Hold: back to the scene</td></tr>
         <tr><th scope="row"><kbd>Shift</kbd></th><td>LFO</td><td>Not used</td><td>Vibrato on / off</td></tr>
         <tr><th scope="row"><kbd>/</kbd></th><td>ARP</td><td>Not used</td><td>Trill on / off</td></tr>
       </tbody>
@@ -339,17 +342,17 @@ function hit(c, cls) {
   c.hit = d;
 }
 // what each control does, on hover, in a scene and in the instrument (the help below says the same)
-const TIP = { FX: "Scene: show the knob pages, then the next page. Instrument: the sound page",
-  SEL: "Scene: the page before. Instrument: tap equal / just tuning, hold the tuning page", ENV: "Scene: the panel's lights: on, auto (out after 30 s untouched), off",
+const TIP = { FX: "Scene: the FX page. Instrument: the sound page",
+  SEL: "Scene: the next page. Instrument: tap equal / just tuning, hold the tuning page", ENV: "Scene: the panel's lights: on, auto (out after 30 s untouched), off",
   LFO: "Instrument: vibrato on / off", EDIT: "Scene: the Tempo page (Tempo, Sync, Chords, Phrase). Instrument: the bend page", GLO: "Scene: painted look / pixel art. Instrument: mono / poly",
-  HOME: "Tap: the battery, scene and mood (scene) or the home page (instrument). Hold: switch between scene and instrument",
+  HOME: "Tap: the battery and scene (scene) or the home page (instrument). Hold: switch between scene and instrument",
   SAVE: "Tap: save now. Hold 3 s: reset everything", ARP: "Instrument: trill on / off",
   SEQ: "Scene: the sleep timer (each press the next time). Instrument: black keys upper row / ornaments",
   PLAY: "Scene: play / stop the music", REC: "Not used",
   "OCT-": "Scene: notes an octave down. Instrument: a note held bends down, none octave down",
   "OCT+": "Scene: notes an octave up. Instrument: a note held bends up, none octave up",
-  SELECT: "Scene: Activity, how busy the scene is. Instrument: 本数 (the key)", PRESETS: "Scene: the scene. Instrument: the instrument",
-  ALGORITHM: "Scene: the mood. Instrument: the scale",
+  SELECT: "Scene: the pages of settings. Instrument: 本数 (the key)", PRESETS: "Scene: the scene. Instrument: the instrument",
+  ALGORITHM: "Instrument: the scale",
   KNOB1: "The first setting on the page shown", KNOB2: "The second setting on the page shown",
   KNOB3: "The third setting on the page shown", KNOB4: "The fourth setting on the page shown",
   MASTER: "Volume" };

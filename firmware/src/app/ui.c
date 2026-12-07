@@ -932,30 +932,125 @@ static void amb_reset_tick(uint32_t now)           /* stayed on Reset 2 s: the m
  * proj.chord_type); Harmony (Free: the chords wander; Held: the home chord: proj.chord). The notes' harmony: the
  * drone's own chords are the Chords page's (EDIT twice).
  * (Drift, the key's slow wandering, keeps its setting off the page: slow, and never under a progression) */
-static const uint8_t AMB_KEYN[4] = {13, 7, 3, 2}, AMB_KEYO[4] = {0, 13, 20, 23};
-static const char *const AMB_KEYS[] = {"Mood", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
-                                       "Mood", "Yo", "In", "Min'yo", "Major", "Minor", "Phrygian",
-                                       "Triad", "Fifth", "Seventh",
-                                       "Free", "Held",
-                                       "Key", "Scale", "Chord", "Harmony"};
-#define AMB_KEYNAME 25
+/* the Key page: Key (C..B), Range (a scale and its chords: Major, Minor, Pentatonic, Blues, Phrygian, each Triad,
+ * Fifth or Seventh: proj.scale 1..5, proj.chord_type), Octave (every note of the scene: -2 .. +2: PROJ_G) */
+static const char *const AMB_KEY_NAME[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+static const char *const AMB_SCALE_NAME[5] = {"Major", "Minor", "Penta", "Blues", "Phryg"};
+static const char *const AMB_CHORDT_NAME[3] = {"Triad", "Fifth", "7th"};
+static const char *const AMB_OCT_NAME[5] = {"-2", "-1", "0", "+1", "+2"};
+static int amb_range(void)                         /* (0..14; none yet: Pentatonic Triad) */
+{
+    return proj.scale >= 1u && proj.scale <= 5u ? (proj.scale - 1) * 3 + (proj.chord_type <= 2u ? proj.chord_type : 0) : 6;
+}
 static int amb_key_val(int j)
 {
-    int v = j == 0 ? proj.key : j == 1 ? proj.scale : j == 2 ? proj.chord_type : proj.chord;
-    return v < AMB_KEYN[j] ? v : 0;
+    return j == 0 ? (proj.key >= 1u && proj.key <= 12u ? proj.key - 1 : 0) : j == 1 ? amb_range()
+         : j == 2 ? proj_octave() + 2 : 0;
 }
+static const uint8_t AMB_KEYN[4] = {12, 15, 5, 1};
 static void amb_key_turn(int j, int32_t e)
 {
-    int v = (amb_key_val(j) + (int)e % AMB_KEYN[j] + AMB_KEYN[j]) % AMB_KEYN[j];   /* (round, as every list) */
+    int v;
+    if (j > 2)
+        return;
+    v = (amb_key_val(j) + (int)e % AMB_KEYN[j] + AMB_KEYN[j]) % AMB_KEYN[j];   /* (round, as every list) */
     if (j == 0)
-        proj.key = (uint8_t)v;
-    else if (j == 1)
-        proj.scale = (uint8_t)v;
-    else if (j == 2)
-        proj.chord_type = (uint8_t)v;
-    else
-        proj.chord = (uint8_t)v;
+        proj.key = (uint8_t)(v + 1);
+    else if (j == 1) {
+        proj.scale = (uint8_t)(v / 3 + 1);
+        proj.chord_type = (uint8_t)(v % 3);
+    } else
+        PROJ_G(G_OCTAVE) = (uint8_t)v;
     cd_retune();
+}
+static void amb_key_text(int j, char *n, char *v)
+{
+    static const char *const N[4] = {"Key", "Range", "Octave", ""};
+    copy_str(n, N[j & 3], 11);
+    v[0] = 0;
+    if (j == 0)
+        copy_str(v, AMB_KEY_NAME[amb_key_val(0)], 11);
+    else if (j == 1) {                             /* ("Minor 7th") */
+        int r = amb_range(), l = 0;
+        copy_str(v, AMB_SCALE_NAME[r / 3], 11);
+        while (v[l])
+            l++;
+        v[l++] = ' ';
+        copy_str(v + l, AMB_CHORDT_NAME[r % 3], 11 - l);
+    } else if (j == 2)
+        copy_str(v, AMB_OCT_NAME[amb_key_val(2)], 11);
+}
+
+/* the settings every scene shares (PROJ_G): the Main page's Resonance and its two wets, the FX page, the Elements
+ * page's wind. Each 0..100, or a list */
+static const char *const AMB_REV_NAME[6] = {"Plate", "Room", "Hall", "Cathedral", "Shimmer", "Dark"};
+static const char *const AMB_DLY_NAME[8] = {"1/16", "1/8 T", "1/8", "1/8 Dot", "1/4 T", "1/4", "1/4 Dot", "1/2"};
+static const float AMB_DLY_BEATS[8] = {0.25f, 1.0f / 3.0f, 0.5f, 0.75f, 2.0f / 3.0f, 1.0f, 1.5f, 2.0f};
+static const uint8_t AMB_G_LIST[16] = {0, 0, 0, 6, 0, 8, 0, 0, 0, 5};   /* (a list's length; 0: 0..100) */
+static const uint8_t AMB_G_DEF[16] = {0, 80, 25, 0, 60, 3, 40, 40, 50, 2};
+static const char *const AMB_G_NAMES[10] = {"Resonance", "Reverb", "Delay", "Reverb", "Length", "Time", "Feedback",
+                                            "Wind", "Gusts", "Octave"};
+static int amb_dly_ms;
+static void amb_g_defaults(void)                   /* (their first values, once) */
+{
+    int i;
+    if (!proj.key || proj.key > 12u)               /* (the key, the range: always one of the Key page's) */
+        proj.key = 1;
+    if (!proj.scale || proj.scale > 5u) {
+        proj.scale = 3;
+        proj.chord_type = 0;
+    }
+    if (PROJ_G(G_MAGIC) == G_MAGIC_V)
+        return;
+    for (i = 0; i < 15; i++)
+        PROJ_G(i) = AMB_G_DEF[i];
+    PROJ_G(G_MAGIC) = G_MAGIC_V;
+}
+static void amb_g_send(int i)                      /* one to the sound */
+{
+    int v = PROJ_G(i);
+    switch (i) {
+    case G_RESO: fm_part_reso(2, v); break;
+    case G_REVWET: fm_fx(FX_REV_WET, v); break;
+    case G_DLYWET: fm_fx(FX_DLY_WET, v); break;
+    case G_REVTYPE: fm_fx(FX_REV_TYPE, v); break;
+    case G_REVLEN: fm_fx(FX_REV_LEN, v); break;
+    case G_DLYFB: fm_fx(FX_DLY_FB, v); break;
+    case G_DLYTIME: amb_dly_ms = -1; break;        /* (amb_dly_tick: from the tempo) */
+    default: break;                               /* (the wind: the scene reads it; the octave: the conductor) */
+    }
+}
+static void amb_dly_tick(void)                     /* the delay's time from the tempo (a MIDI clock's too) */
+{
+    int ms = (int)(60000.0f / cd_bpm() * AMB_DLY_BEATS[PROJ_G(G_DLYTIME) % 8u] + 0.5f);
+    if (ms != amb_dly_ms) {
+        amb_dly_ms = ms;
+        fm_fx(FX_DLY_MS, ms);
+    }
+}
+static void amb_g_turn(int i, int32_t e)
+{
+    int n = AMB_G_LIST[i], v = PROJ_G(i);
+    if (n)
+        v = ((v % n) + (int)e % n + n) % n;
+    else
+        v = v + (int)e < 0 ? 0 : v + (int)e > 100 ? 100 : v + (int)e;
+    PROJ_G(i) = (uint8_t)v;
+    amb_g_send(i);
+}
+static void amb_g_text(int i, char *n, char *v)
+{
+    int x = PROJ_G(i);
+    copy_str(n, i < 10 ? AMB_G_NAMES[i] : "", 11);
+    v[0] = 0;
+    if (i == G_REVTYPE)
+        copy_str(v, AMB_REV_NAME[x % 6], 11);
+    else if (i == G_DLYTIME)
+        copy_str(v, AMB_DLY_NAME[x % 8], 11);
+    else if (i == G_OCTAVE)
+        copy_str(v, AMB_OCT_NAME[x % 5], 11);
+    else if (i < 10)
+        itoa_u((uint32_t)x, v);
 }
 /* the Tempo page (EDIT; not among FX's pages): Tempo, Sync, Chords, Phrase: the project's, every scene's (the
  * conductor's clock: conductor.c) */
@@ -1077,9 +1172,16 @@ static void amb_knob_text(int i, char *n, char *v) /* a knob's name and value, t
         amb_tempo_text(i - SC_TEMPO0, n, v);
         return;
     }
+    if (i < 0) {
+        n[0] = v[0] = 0;
+        return;
+    }
+    if (i >= SC_G0) {
+        amb_g_text(i - SC_G0, n, v);
+        return;
+    }
     if (i >= SC_KEY0 && i < SC_EXT0) {
-        copy_str(n, AMB_KEYS[AMB_KEYNAME + i - SC_NUSED], 11);
-        copy_str(v, AMB_KEYS[AMB_KEYO[i - SC_NUSED] + amb_key_val(i - SC_NUSED)], 11);
+        amb_key_text(i - SC_KEY0, n, v);
         return;
     }
     amb.sc->knob_text(i, n, v);
@@ -1100,7 +1202,15 @@ static void amb_mo_all_off(void);
 static void amb_enter(void)
 {
     fm_scene_gain(AMB_SCENE_GAIN);
-    fm_set(P_REVERB, AMB_REVERB);                  /* (the scenes' space: always this; the instrument keeps its own) */
+    amb_g_defaults();
+    fm_fx(FX_ON, 1);                               /* (the scenes' own FX: the pad and the notes through the delay and
+                                                    * the reverb, the bass and the nature dry) */
+    fm_part_send(7, 0);
+    {
+        int g;
+        for (g = 0; g < 10; g++)
+            amb_g_send(g);
+    }
     r8_dark(0);                                    /* (a scene that wants a dark curve asks in its enter) */
     SC_PT_TAGS("");                                /* (its parts: the scene names them in its draw) */
     amb.sc = SCENES[amb_index()];
@@ -1118,7 +1228,9 @@ static void amb_enter(void)
     {
         int i = amb_slot();
         amb.reset_m = -1;
-        amb_mood_kv(proj.mood[i] < amb.sc->nmood ? proj.mood[i] : 0, amb.kv);   /* (its mood: the player's, or as made) */
+        proj.mood[i] = 0;                          /* (the moods gone: the first, Natural, as the player left it) */
+        amb_mood_kv(0, amb.kv);
+        amb.kv[10] = 0;                            /* (its echoes: the FX page's delay instead) */
         {
             int j;
             for (j = 0; j < SC_NEXT; j++)          /* (its extra pages: as the player left them) */
@@ -1140,7 +1252,10 @@ static void amb_enter(void)
 static void amb_leave(void)
 {
     fm_scene_gain(100);
-    fm_set(P_REVERB, proj.par[P_REVERB]);           /* (the instrument's own reverb again) */
+    fm_fx(FX_ON, 0);                               /* (the instrument's own reverb again) */
+    fm_part_send(7, 1);
+    fm_part_reso(2, 0);
+    fm_set(P_REVERB, proj.par[P_REVERB]);
     if (amb.sc)
         amb.sc->leave();
     amb.sc = 0;
@@ -1343,46 +1458,48 @@ static void amb_fade_tick(uint32_t dt)
  * Space), Volume (Notes, Drone, Air, Water), Nature (the scene's own two, then Air Type and Water Type, each under
  * its level), Music (Echo, Warmth, Phrases, Tide), then Key (16..19: the project's own, amb_key_turn). The knobs keep
  * their numbers (the project and the moods hold them by number): only where they show is set here */
-/* the pages this scene shows: five, and its Sound and Wild pages if its table has knobs there */
-static int amb_npage(void)
+/* the pages, in order (SELECT turns through them, round; FX: the FX page; EDIT: Tempo, Chords): each four knobs
+ * (-1 none). A scene's own knobs by number (both scenes keep the same numbers for the same thing), the Key page's
+ * 16..18, the shared settings SC_G0 + G_* */
+#define AMB_NP 7
+enum { AP_MAIN, AP_MIX, AP_KEY, AP_SOUND, AP_NATURE, AP_FX, AP_ELEM };
+static const char *const AMB_PN[AMB_NP] = {"Main", "Mix", "Key", "Sound", "Nature", "FX", "Elements"};
+static const char *const AMB_PN_SHORT[AMB_NP] = {"Main", "Mix", "Key", "Snd", "Nat", "FX", "Elem"};
+static const int8_t AMB_PK[AMB_NP][4] = {
+    {3, SC_G0 + G_RESO, SC_G0 + G_REVWET, SC_G0 + G_DLYWET},          /* Main: Cutoff, Resonance, Reverb, Delay */
+    {4, 5, 7, 6},                                                     /* Mix: Note, Pad, Bass, Texture */
+    {SC_KEY0, SC_KEY0 + 1, SC_KEY0 + 2, -1},                          /* Key: Key, Range, Octave */
+    {2, 21, 20, 8},                                                   /* Sound: Note, Pad, Bass, Texture */
+    {24, 25, 32, 33},                                                 /* Nature: Nature, its volume, Animals, theirs */
+    {SC_G0 + G_REVTYPE, SC_G0 + G_REVLEN, SC_G0 + G_DLYTIME, SC_G0 + G_DLYFB},   /* FX */
+    {SC_G0 + G_WINDRATE, SC_G0 + G_WINDFORCE, 1, 22},                 /* Elements: Wind, Gusts, Activity, Rests */
+};
+static int amb_npage(void) { return AMB_NP; }
+static int amb_knob_at(int p)                     /* knob place p (a page x 4 + its knob): the knob (-1 none) */
 {
-    int n = 5, p, j;
-    for (p = 0; p < 4 && amb.sc && amb.sc->kt; p++)
-        for (j = 0; j < 4; j++)
-            if (amb.sc->kt[SC_EXT0 + p * 4 + j][1] > amb.sc->kt[SC_EXT0 + p * 4 + j][0]) {
-                n = 6 + p;
-                break;
-            }
-    return n == SC_NPAGE ? SC_NPAGE - 1 : n;     /* (with the Fauna page: the Pad page, empty now, not shown) */
-}
-static const uint8_t AMB_AT[SC_NUSED] = {0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 8, 9, 10, 11, 14, 15};
-/* the pages in the order shown, with all nine: the scene's, Volume, Music, Key, Sound, Pad, then the nature pages
- * together at the end (Nature, Wild, Fauna). Each a page as made: 0..3 the scene's four, 4 Key, 5 Sound, 6 Wild,
- * 7 Pad, 8 Fauna (fewer pages: as made) */
-static const uint8_t AMB_PAGE_ORDER[SC_NPAGE - 1] = {0, 1, 3, 4, 5, 2, 6, 8};   /* (the Pad page, 7, gone) */
-static int amb_page_made(int d) { return d >= amb_npage() ? d : amb_npage() == SC_NPAGE - 1 ? AMB_PAGE_ORDER[d] : d; }
-/* knob place p (a page as made x 4 + its knob): the knob (MIDI CC: in this order, whatever the pages' order) */
-static int amb_knob_made(int p)
-{
-    int n = p < SC_NUSED ? AMB_AT[p] : p;          /* (the Key page: knobs 16..19, the project's own) */
-    return amb.sc->own_swap && (n == 12 || n == 13) ? n ^ 1 : n;
-}
-static int amb_knob_at(int p)                     /* knob place p as shown (a page shown x 4 + its knob): the knob */
-{
-    return amb_knob_made(amb_page_made(p / 4) * 4 + p % 4);
+    int pg = p / 4, j = p % 4;
+    if (pg < AMB_NP)
+        return AMB_PK[pg][j];
+    if (pg == AMB_TEMPO_PAGE)
+        return SC_TEMPO0 + j;
+    if (pg == AMB_SEQ_PAGE)
+        return SC_SEQ0 + j;
+    return -1;
 }
 static int amb_knob_pos(int n)
 {
     int p;
-    for (p = 0; p < SC_NKNOB; p++)
+    for (p = 0; p < (AMB_SEQ_PAGE + 1) * 4; p++)
         if (amb_knob_at(p) == n)
             return p;
-    return 0;
+    return -1;
 }
 
 static void amb_page(int p)                         /* a page of knobs, its bar shown at once */
 {
-    amb.page = (uint8_t)((p + amb_npage()) % amb_npage());
+    amb.welcome_until = 0;
+    amb.act_t = plat_ms();
+    amb.page = (uint8_t)((p % AMB_NP + AMB_NP) % AMB_NP);
     amb.touched = -1;
     amb.touch_until = plat_ms() + 3000u;
 }
@@ -1390,9 +1507,14 @@ static void amb_page(int p)                         /* a page of knobs, its bar 
 /* a scene's knob n turned e (enc: its encoder, for the speed-up; < 0 none): its page shown, it lit for 3 s */
 static void amb_turn(int n, int enc, int32_t e)
 {
-    if (n >= SC_KEY0 && n < SC_EXT0)
-        amb_key_turn(n - SC_NUSED, e);             /* (the Key page: lists, one a detent, round) */
-    else if (n >= SC_SEQ0)                         /* (the Chords page: lists, one a detent, round) */
+    if (n < 0)
+        return;
+    if (n >= SC_G0)                                /* (a shared setting: the Main, FX and Elements pages) */
+        amb_g_turn(n - SC_G0, n - SC_G0 == G_REVTYPE || n - SC_G0 == G_DLYTIME || n - SC_G0 == G_OCTAVE || enc < 0
+                                  ? e : accel(enc, e, 100));
+    else if (n >= SC_KEY0 && n < SC_EXT0)
+        amb_key_turn(n - SC_KEY0, e);              /* (the Key page: lists, one a detent, round) */
+    else if (n >= SC_SEQ0 && n < SC_SEQ0 + 4)      /* (the Chords page: lists, one a detent, round) */
         amb_seq_turn(n - SC_SEQ0, n == SC_SEQ0 + 1 && enc >= 0 ? accel(enc, e, 48) : e);   /* (Root: with the speed-up) */
     else if (n >= SC_TEMPO0)                       /* (the Tempo page: the tempo with the speed-up, lists round) */
         amb_tempo_turn(n - SC_TEMPO0, n == SC_TEMPO0 && enc >= 0 ? accel(enc, e, 100) : e);
@@ -1414,19 +1536,17 @@ static void amb_turn(int n, int enc, int32_t e)
         sc_knob_mul = 1;
         for (j = 1; j < SC_NUSED; j++)
             moved |= amb.kv[j] != was[j];
-        if (moved) {                               /* a tweak: the mood the player's now (a word the first time) */
+        if (moved) {                               /* (kept as the player left them: the moods gone) */
             amb.reset_m = -1;
-            if (!amb_tweaked(m)) {
-                proj.tweak[amb_slot()] |= (uint8_t)(1u << m);
-                say(amb.sc->mood_name(m), "your own now");
-                ui.msg_until = plat_ms() + 2000u;
-            }
+            proj.tweak[amb_slot()] |= (uint8_t)(1u << m);
         }
     }
     amb_kv_store();
     mark_dirty();                                  /* kept in the project: saved a few seconds after */
-    amb.page = (uint8_t)(amb_knob_pos(n) / 4);
-    amb.touched = (int8_t)(amb_knob_pos(n) % 4);
+    if (amb_knob_pos(n) >= 0) {
+        amb.page = (uint8_t)(amb_knob_pos(n) / 4);
+        amb.touched = (int8_t)(amb_knob_pos(n) % 4);
+    }
     amb.touch_until = plat_ms() + 3000u;
     amb.act_t = plat_ms();
     amb.welcome_until = 0;
@@ -1435,13 +1555,11 @@ static void amb_turn(int n, int enc, int32_t e)
 static void amb_button(int b)                      /* on release, unless the press was used */
 {
     switch (b) {
-    case B_FX:                                     /* the pages: FX the next, round; with the bar not shown, FX
-                                                    * shows it at the first page, the scene's. Tabs over the
-                                                    * knobs' bar show them all */
-        amb_page(plat_ms() < amb.touch_until && amb.page < AMB_TEMPO_PAGE ? amb.page + 1 : 0);
+    case B_FX:                                     /* the FX page */
+        amb_page(AP_FX);
         break;
-    case B_SEL:                                    /* the page before (with the bar not shown: the first, as FX) */
-        amb_page(plat_ms() < amb.touch_until && amb.page < AMB_TEMPO_PAGE ? amb.page - 1 : 0);
+    case B_SEL:                                    /* the next page, round (as SELECT turned right) */
+        amb_page(plat_ms() < amb.touch_until && amb.page < AMB_NP ? amb.page + 1 : amb.page < AMB_NP ? amb.page : 0);
         break;
     case B_EDIT:                                   /* the Tempo page; EDIT again (shown): the Chords page; again: away */
         if (amb.page == AMB_SEQ_PAGE && plat_ms() < amb.touch_until)
@@ -1556,8 +1674,7 @@ static void amb_tool(int b)
 #define AMB_NLIVE 24                            /* MIDI-in notes sounding at once on the scene's parts */
 #define AMB_LIVE_ID (FM_VOICE_ID + 64)          /* their ids: + 64 .. 87 (the scenes use + 0 .. 55) */
 static struct {
-    int16_t cc[SC_NUSED + SC_NEXT];             /* a knob's value come in, not yet applied (-1: none): the 16, then
-                                                 * the extra pages' eight */
+    int16_t cc[SC_NKNOB];                       /* a knob's value come in, not yet applied (-1: none), by knob */
     struct {
         uint8_t on, ch, note;
     } live[AMB_NLIVE];
@@ -1617,7 +1734,7 @@ static void amb_midi_reset(void)                /* a scene starting or ending: n
         if (amb_mi.live[i].on)
             fm_voice_off(AMB_LIVE_ID + i);
     memset(&amb_mi, 0, sizeof amb_mi);
-    for (i = 0; i < SC_NUSED + SC_NEXT; i++)
+    for (i = 0; i < SC_NKNOB; i++)
         amb_mi.cc[i] = -1;
 }
 
@@ -1625,22 +1742,28 @@ static void amb_midi_reset(void)                /* a scene starting or ending: n
  * scene's knob code does the rest, and the bar shows it, as a turn would) */
 static void amb_cc_set(int n, int v)
 {
-    if (n == 0) {                                  /* the Mood: one of the scene's, evenly over 0..127 */
-        int m = v * amb.sc->nmood / 128;
-        if (m != amb_mood()) {
-            amb_mood_go(m);
-            say(amb.sc->mood_name(m), 0);
-        }
-        amb.reset_m = -1;
-        amb.page = 0;
-        amb.touched = 0;
-        amb.touch_until = plat_ms() + 3000u;
-        amb.act_t = plat_ms();
+    int t, cur;
+    if (n >= SC_G0) {                              /* a shared setting: a list evenly over 0..127, else 0..100 */
+        int g = n - SC_G0, ln = AMB_G_LIST[g];
+        t = ln ? v * ln / 128 : (v * 100 + 63) / 127;
+        cur = PROJ_G(g);
+        if (t != cur)
+            amb_turn(n, -1, t - cur);
+        return;
+    }
+    if (n >= SC_KEY0 && n < SC_EXT0) {             /* the Key page's lists */
+        int j = n - SC_KEY0;
+        t = v * AMB_KEYN[j] / 128;
+        cur = amb_key_val(j);
+        if (t != cur)
+            amb_turn(n, -1, t - cur);
         return;
     }
     if (amb.sc->kt && amb.sc->kt[n][1] > amb.sc->kt[n][0]) {
         int lo = amb.sc->kt[n][0], hi = amb.sc->kt[n][1], st = amb.sc->kt[n][2] > 0 ? amb.sc->kt[n][2] : 1,
-            t = lo + ((v * (hi - lo) + 63) / 127) / st * st, e = (t - amb.kv[n]) / st;
+            e;
+        t = lo + ((v * (hi - lo) + 63) / 127) / st * st;
+        e = (t - amb.kv[n]) / st;
         if (e)
             amb_turn(n, -1, e);
     }
@@ -1648,11 +1771,11 @@ static void amb_cc_set(int n, int v)
 static void amb_cc_apply(void)
 {
     int n;
-    for (n = 0; n < SC_NUSED + SC_NEXT; n++)
+    for (n = 0; n < SC_NKNOB; n++)
         if (amb_mi.cc[n] >= 0) {
             int v = amb_mi.cc[n];
             amb_mi.cc[n] = -1;
-            amb_cc_set(n < SC_NUSED ? n : n - SC_NUSED + SC_EXT0, v);
+            amb_cc_set(n, v);
         }
 }
 
@@ -1700,11 +1823,11 @@ static void amb_midi_in(void)
                     fm_voice_off(AMB_LIVE_ID + i);
             for (i = 0; i < AMB_NLIVE; i++)
                 amb_mi.live[i].on = 0;
-        } else if (st == 0xB0u && n >= 20u && n < 20u + SC_NUSED)
-            amb_mi.cc[amb_knob_made((int)n - 20)] = (int16_t)v;
-        else if (st == 0xB0u && n >= 36u && n < 36u + SC_NEXT)
-            amb_mi.cc[SC_NUSED + (int)n - 36] = (int16_t)v;
-        else if (st == 0xB0u && n == 1u)
+        } else if (st == 0xB0u && n >= 20u && n < 20u + 4u * AMB_NP) {   /* CC 20..47: the pages' knobs in order */
+            int k = amb_knob_at((int)n - 20);
+            if (k >= 0)
+                amb_mi.cc[k] = (int16_t)v;
+        } else if (st == 0xB0u && n == 1u)
             amb_mi.cc[1] = (int16_t)v;
         else if (st == 0xC0u && NSCENES > 1) {     /* a program: that scene, as PRESETS would (at once) */
             amb.pre_to = (int8_t)(n % (uint32_t)NSCENES);
@@ -1772,10 +1895,11 @@ static void amb_input(void)
     amb_midi_in();                                 /* (live control: CCs, notes on the scene's parts, programs) */
     amb_cc_apply();
     amb_mo_tick();
-    if ((e = plat_enc(EN_SELECT)) != 0)            /* (SELECT Activity, ALGORITHM the */
-        amb_turn(1, EN_SELECT, e);                 /* Mood, from any page; the key and scale come with the mood) */
-    if ((e = sel_step(EN_ALGO)) != 0)
-        amb_turn(0, -1, e);
+    if ((e = sel_step(EN_SELECT)) != 0)            /* SELECT: the pages, left to right, round (from Tempo or Chords:
+                                                    * the first; the bar hidden: shown where it was) */
+        amb_page(plat_ms() >= amb.touch_until ? (amb.page < AMB_NP ? amb.page : 0)
+                 : amb.page < AMB_NP ? amb.page + (int)e : 0);
+    (void)sel_step(EN_ALGO);                       /* (ALGORITHM: nothing now, the moods gone) */
     /* PRESETS: a click only shows the next scene's
      * name, the one playing goes on; half a second after the last click it switches to the one shown. Clicks that
      * came in while a scene was loading (it takes a moment), and for a little after, are let go: one click is one
@@ -1999,8 +2123,8 @@ static void amb_overlay(int32_t sy, int32_t sh)
         amb_batt_icon(196, 218, amb_batt_pct(), K_TEXT);
     }
     if (plat_ms() < amb.welcome_until && amb_hits(sy, sh, 128, 108)) {   /* the welcome card: the four to start with */
-        static const char *const W[4][2] = {{"PRESETS", "scene"}, {"ALGORITHM", "mood"}, {"PLAY", "new picture"},
-                                            {"FX", "the knobs"}};
+        static const char *const W[4][2] = {{"PRESETS", "scene"}, {"SELECT", "the pages"}, {"PLAY", "play / stop"},
+                                            {"FX", "the effects"}};
         int i;
         cv_round(4, 128, 232, 108, 6, K_PANEL);
         text_c(120, 134, &FONT_B, "Welcome to ZEN-1", K_TEXT);
@@ -2010,7 +2134,7 @@ static void amb_overlay(int32_t sy, int32_t sh)
         }
     } else if (plat_ms() < amb.status_until && amb_hits(sy, sh, 160, 76)) {   /* the status card */
         int pct = amb_batt_pct();
-        char t[24], n[12], v[12];
+        char t[24], n[12];
         cv_round(4, 178, 232, 58, 6, K_PANEL);
         amb_batt_icon(14, 190, pct, K_TEXT);
         if (pct >= 0) {
@@ -2055,10 +2179,16 @@ static void amb_overlay(int32_t sy, int32_t sh)
         }
 #endif
         text_c(176, 187, &FONT_B, amb.sc->name, K_TEXT);
-        amb_knob_text(0, n, v);                    /* (the Mood; a dot: the player's tweaks) */
-        text_c(176, 211, &FONT_B, v, K_KOTO);
-        if (amb_tweaked(amb_mood()) && amb.reset_m < 0)
-            cv_round(176 + text_w(&FONT_B, v) / 2 + 3, 218, 5, 5, 2, K_KOTO);
+        {   /* (its key and range: "A Minor Triad") */
+            char kr[24];
+            int l = 0;
+            amb_key_text(0, n, kr);
+            while (kr[l])
+                l++;
+            kr[l++] = ' ';
+            amb_key_text(1, n, kr + l);
+            text_c(176, 211, &FONT_S, cd_stopped ? "Stopped" : kr, K_KOTO);
+        }
     } else if (plat_ms() < amb.touch_until && amb_hits(sy, sh, 160, 76)) {
         int i;
         cv_round(4, 178, 232, 58, 6, K_PANEL);
@@ -2072,18 +2202,7 @@ static void amb_overlay(int32_t sy, int32_t sh)
             np = 0;
         }
         for (i = 0; i < np; i++) {                   /* the pages' tabs over the bar, the one shown lit */
-            static const char *const PAGE[SC_NPAGE] = {0, "Volume", "Nature", "Music", "Key", "Sound", "Wild", "Pad", "Fauna"};
-            static const char *const SHORT[SC_NPAGE] = {0, "Vol", "Nat", "Mus", "Key", "Snd", "Wld", "Pad", "Fau"};
-            char sn[5];
-            int pm = amb_page_made(i);
-            const char *pn = pm ? (tw < 40 ? SHORT[pm] : PAGE[pm]) : amb.sc->name;
-            if (!pm && tw < 40) {                     /* (many pages: the scene's name, its first three letters) */
-                sn[0] = pn[0];
-                sn[1] = pn[1];
-                sn[2] = pn[2];
-                sn[3] = 0;
-                pn = sn;
-            }
+            const char *pn = tw < 40 ? AMB_PN_SHORT[i] : AMB_PN[i];
             int on = i == amb.page;
             cv_round(4 + i * tw, 161, tw - 2, 16, 4, on ? K_PANEL : K_BG);
             text_c(4 + i * tw + (tw - 2) / 2, 162, &FONT_XS, pn, on ? K_KOTO : K_DIM);
@@ -2103,7 +2222,7 @@ static void amb_overlay(int32_t sy, int32_t sh)
                  * into each other); words with lower case keep it (the big face has none) */
                 const felucca_font_t *f = &FONT_M;
                 const char *q = v;
-                int lower = 0, dot = amb.page == 0 && i == 0 && amb_tweaked(amb_mood()) && amb.reset_m < 0;
+                int lower = 0, dot = 0;
                 int32_t w, x0;
                 for (; *q; q++)
                     lower |= *q >= 'a' && *q <= 'z';
@@ -2137,6 +2256,7 @@ static void amb_frame(void)
     if (!proj.mode)
         return;                                    /* HOME held: back to the instrument */
     amb_save_tick(now, dt);
+    amb_dly_tick();
     amb_batt_tick(now);
     amb_reset_tick(now);
     amb_fade_tick(dt);

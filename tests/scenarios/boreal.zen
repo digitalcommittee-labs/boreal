@@ -5,11 +5,11 @@ wait 2300
 expect scene 0
 expect knob1 30
 expect knob9 35
-expect knob12 55
 expect textfit 0
 expect flakes >5
-# eight pages: the scene's, Volume, Music, Key, Sound, Nature, Wild, Fauna (as made: Bass 35 Sub, Lake Ice; no pad)
-expect npage 8
+# seven pages: Main, Mix, Key, Sound, Nature, FX, Elements (as made: Bass 35 Sub, Lake Ice, Cutoff open)
+expect npage 7
+expect knob3 100
 expect knob7 35
 expect knob20 0
 expect knob21 0
@@ -21,19 +21,10 @@ wait 60000
 wavstop
 expect bolanded >10
 expect scnotes >10
-shot boreal_dusk.png
-# the Aurora mood: a clear night, the lights everywhere
-turn ALGO 2
-wait 45000
-expect aurora >40
 expect surges >0
 expect swells 0
-shot boreal_aurora.png
-wav boreal_aurora.wav
-wait 90000
-wavstop
-shot boreal_aurora2.png
-# keys: white a note and a flare, black a swell, the top black a gust
+shot boreal_night.png
+# keys: white a note and a flare, black a low note, the top black a gust
 tapkey w8
 wait 50
 tapkey b3
@@ -45,52 +36,54 @@ expect bogusts >0
 # the bass drone: under it all, on the chord's root
 expect basses >0
 expect voice56 >-1
-# the Sound page (FX five times: past Key): Bass Type to Growl, Rests off
+# the Sound page (FX: the FX page; SELECT back twice): Bass to Growl
 tap FX
-tap FX
-tap FX
-tap FX
-tap FX
-expect page 4
-spin K1 2
+wait 300
+expect page 5
+spin SELECT -1
+wait 250
+spin SELECT -1
+wait 250
+expect page 3
+spin K3 2
 expect knob20 2
-spin K3 1
+# the Elements page: Rests off, on again
+spin SELECT 1
+wait 250
+spin SELECT 1
+wait 250
+spin SELECT 1
+wait 250
+expect page 6
+spin K4 1
 expect knob22 1
 expect norests 1
-spin K3 1
+spin K4 1
 expect norests 0
 wav boreal_growl.wav
 wait 40000
 wavstop
-shot boreal_soundpage.png
-# the Wild page: Fire, louder (the bar has gone: FX from the first page again, six)
+shot boreal_elements.png
+# the Nature page: Fire, louder; the loon, its own volume
 tap FX
-tap FX
-tap FX
-tap FX
-tap FX
-tap FX
-tap FX
-expect page 6
+wait 300
+spin SELECT -1
+wait 250
+expect page 4
 spin K1 -1
 expect knob24 1
 spin K2 20
 expect knob25 60
-# the Fauna page (next, beside Wild): the loon, its own volume, often
-tap FX
-expect page 7
-spin K1 1
+spin K3 1
 expect knob32 2
-spin K2 20
+spin K4 20
 expect knob33 65
-spin K3 70
-expect knob34 100
 wav boreal_fire.wav
 wait 60000
 wavstop
 expect owls2 >0
-shot boreal_wildpage.png
-# kept across a scene change and back (by scene, not by mood)
+shot boreal_naturepage.png
+# kept across a scene change and back (by scene)
 midi C0 01 00
 wait 2500
 expect scene 1
@@ -98,30 +91,33 @@ midi C0 00 00
 wait 2500
 expect knob20 2
 expect knob24 1
-# CC 36..43: the Sound and Wild pages by value (36 Bass Type, 40 Nature)
-midi B0 24 00
-midi B0 28 7F
+# CC 20..47: the pages' knobs in order (34 the Sound page's Bass, 36 the Nature page's Nature)
+midi B0 22 00
+midi B0 24 7F
 wait 200
 expect knob20 0
 expect knob24 5
-midi B0 28 30
+midi B0 24 30
 wait 200
 expect knob24 2
-# the Storm: snow, wind, the sky closing
-turn ALGO 1
+# windy: often, strong gusts open the pad's Cutoff (lowered)
+tap FX
+wait 300
+spin SELECT 1
+wait 250
+expect page 6
+spin K1 60
+spin K2 50
+spin SELECT 1
+wait 250
+expect page 0
+spin K1 -50
+expect knob3 50
 wait 60000
-expect cloud >60
-expect flakes >70
-shot boreal_storm.png
-wav boreal_storm.wav
-wait 40000
-wavstop
-# Polar Night
-turn ALGO 1
-wait 60000
-shot boreal_polar.png
-wav boreal_polar.wav
-wait 60000
+expect bogusts >2
+expect padcutmax >60
+wav boreal_wind.wav
+wait 30000
 wavstop
 expect nvoices <20
 expect peak_db_max <0

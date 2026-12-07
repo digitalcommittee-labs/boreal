@@ -836,7 +836,8 @@ static void bo_step(uint32_t dt_ms)
         bo.wind = 3.0f + 28.0f * bo.cloud;
     }
     {   /* the gusts: by themselves now and then (Gusts), or the top black key; up over ~2.5 s, down over ~8 s */
-        float g = (float)bo.kv[BK_GUSTS] * 0.01f;
+        float g = (float)PROJ_G(G_WINDRATE) * 0.01f, force = (float)PROJ_G(G_WINDFORCE) * 0.01f;   /* (the Elements
+                                                                                                 * page's Wind, Gusts) */
         if (g > 0.0f && (bo.gust_next -= dt) <= 0.0f) {
             bo.gust_to = 1.0f;
             bo.gust_dir = sc_frand() < 0.7f ? 1.0f : -1.0f;
@@ -844,11 +845,12 @@ static void bo_step(uint32_t dt_ms)
             bo.gusts++;
         }
         if (bo.gust_to > 0.0f) {
-            bo.gust = fm_minf(1.0f, bo.gust + dt * 0.4f);
-            if (bo.gust >= 1.0f)
+            bo.gust = fm_minf(force, bo.gust + dt * 0.4f);
+            if (bo.gust >= force)
                 bo.gust_to = 0.0f;
         } else if (bo.gust > 0.0f)
             bo.gust = fm_maxf(0.0f, bo.gust - dt * 0.125f);
+        sc_pad_cutoff(bo.kv[BK_SPACE], bo.gust);   /* (the wind opening the pad's Cutoff) */
         {
             int m = (int)(12.0f + 60.0f * bo.gust + 25.0f * bo.cloud);
             if (m / 4 != bo.wind_sent / 4) {
@@ -910,7 +912,7 @@ static void bo_step(uint32_t dt_ms)
     cd_light(bo.night < 0.1f || bo.night > 0.9f ? SC_YO : SC_MINYO);
     bo_bass_step();
     if (bo.kv[BK_ANIMAL] && bo.kv[BK_CALLS] && (bo.owl_next -= dt) <= 0.0f) {   /* an animal, far off, now and then */
-        bo.owl_next = sc_animal_wait(bo.kv[BK_CALLS]);
+        bo.owl_next = sc_animal_wait(100);         /* (the calls: as often as they go, at random) */
         if (!cd_stopped && sc_animal_call(bo.kv[BK_ANIMAL], bo.kv[BK_ANIVOL]) >= 0)
             bo.owls++;
     }
@@ -1021,7 +1023,7 @@ SC_SMALL static void bo_knob(int i, int32_t e)
     else
         sc_knob_turn(&bo.kv[i], e, BO_KNOB[i][0], BO_KNOB[i][1], BO_KNOB[i][2]);
     switch (i) {
-    case BK_SPACE: fm_part_cutoff(2, bo.kv[i]); break;   /* (the drone's Cutoff) */
+    case BK_SPACE: sc_pad_cutoff(bo.kv[i], bo.gust); break;   /* (the pad's Cutoff, the wind opening it) */
     case BK_ACT: cd_activity((float)bo.kv[BK_ACT] * 0.01f); break;
     case BK_TONE: fm_part_patch(1, BO_TONE_SLOT[bo.kv[BK_TONE] % BO_NTONE]); break;
     case BK_ECHO: cd_echo_amount((float)bo.kv[BK_ECHO] * 0.01f); break;
@@ -1036,9 +1038,9 @@ SC_SMALL static void bo_knob(int i, int32_t e)
 
 SC_SMALL static void bo_knob_text(int i, char *name, char *val)
 {
-    static const char *const N[SC_NKNOB] = {"Mood", "Activity", "Instrument", "Cutoff", "Notes", "Pad", "Air", "Bass",
-                                            "Air Type", "Snowfall", "Echo", "Warmth", "Lights", "Gusts", "Phrases",
-                                            "Tide", 0, 0, 0, 0, "Bass Type", "Pad Type", "Rests", 0, "Nature",
+    static const char *const N[SC_NKNOB] = {"Mood", "Activity", "Note", "Cutoff", "Note", "Pad", "Texture", "Bass",
+                                            "Texture", "Snowfall", "Echo", "Warmth", "Lights", "Gusts", "Phrases",
+                                            "Tide", 0, 0, 0, 0, "Bass", "Pad", "Rests", 0, "Nature",
                                             "Nature Vol", 0, 0, 0, 0, 0, 0, "Animals", "Animal Vol", "Calls", 0};
     static const char *const AIR[4] = {"Soft", "Breeze", "Breeze", "Insects"};
     if (i < 0 || i >= SC_NKNOB || !N[i] || BO_KNOB[i][1] <= BO_KNOB[i][0]) {

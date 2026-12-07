@@ -6,7 +6,7 @@ wait 2500
 expect scene 1
 expect knob2 0
 expect part1 121
-expect npage 8
+expect npage 7
 expect textfit 0
 wav automne_natural.wav
 wait 60000
@@ -14,42 +14,47 @@ wavstop
 expect aulanded >10
 expect scnotes >8
 shot automne_morning.png
-# Golden: the afternoon, Major
-turn ALGO 2
-wait 40000
-shot automne_golden.png
-# Windy: Minor, the wind taking the leaves
-turn ALGO 1
+# Range Major Triad, then Minor 7th (CC 29: the Key page's Range)
+midi B0 1D 00
+wait 30000
+expect west 1
+midi B0 1D 30
+wait 30000
+expect west 2
+expect chordtones 4
+# windy: the wind often and strong (CC 44, 45: the Elements page's Wind, Gusts)
+midi B0 2C 7F
+midi B0 2D 7F
 wait 30000
 expect augusts >0
-expect leaves >15
+expect leaves >10
 shot automne_windy.png
 wav automne_windy.wav
 wait 30000
 wavstop
-# Dusk: Phrygian
-turn ALGO 1
-wait 40000
-shot automne_dusk.png
+# Blues, Pentatonic: their notes and chords
+midi B0 1D 5A
+wait 30000
+expect west 5
+wait 20000
+expect scnotes >8
+midi B0 1D 40
+wait 30000
+expect west 4
 # keys: a note, a ripple and leaves; a low note; a gust
 tapkey w6
 tapkey b4
 tapkey b10
 wait 2000
 expect aukeys 3
-# Mist
-turn ALGO -3
-wait 40000
-shot automne_mist.png
-# the animals: each called in turn (Fauna page: CC 48 Animals, 50 Calls, every 25 s or so)
-midi B0 32 7F
-midi B0 30 30
+# the animals: each called in turn (the Nature page: CC 38 Animals; the calls as often as they go, at random)
+midi B0 26 7F
 wait 60000
-midi B0 30 40
+midi B0 26 4C
 wav automne_wolf.wav
 wait 40000
 wavstop
-midi B0 30 66
+midi B0 26 66
 wav automne_frog.wav
 wait 40000
 wavstop

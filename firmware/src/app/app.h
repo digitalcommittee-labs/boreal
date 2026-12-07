@@ -36,7 +36,9 @@ typedef struct {
     uint8_t rsv[1];                      /* room to grow: an older, shorter project loads (zeros here) */
     uint8_t mood[4];                     /* each scene's mood (by its slot; 0 Natural) */
     uint8_t tweak[4];                    /* bit m: scene's mood m has the player's tweaks (mk), else as it was made */
-    uint8_t mk[4][5][16];                /* each scene's moods' knobs as the player left them (each 0..255) */
+    uint8_t mk[4][5][16];                /* each scene's knobs as the player left them (each 0..255): mk[slot][0]
+                                          * (the moods gone: the first only); mk[3][4] the scenes' own settings
+                                          * every scene shares (PROJ_G: the FX, the elements, the octave) */
     uint32_t save_seq;                   /* counts every save: at boot the newest of the journal and OBJ_PROJ wins */
     uint8_t ext[2][16];                  /* each scene's extra pages' knobs (Sound, Wild, Pad, Fauna), value + 1 (0: as
                                           * made), by its slot (two scenes: slot & 1). After
@@ -53,6 +55,13 @@ typedef struct {
 } project_t;
 /* Sync and Chords as set: kept turned round from what is shown, so a project that never set them (zeros) plays on
  * the grid (1/8) with the chords every 2 bars: the tempo heard from the start */
+/* the settings every scene shares (the Main, FX, Elements and Key pages' own): in mk[3][4] (no scene's), G_MAGIC set
+ * once they were given their first values (ui.c amb_g_defaults) */
+#define PROJ_G(i) (proj.mk[3][4][(i)])
+enum { G_RESO, G_REVWET, G_DLYWET, G_REVTYPE, G_REVLEN, G_DLYTIME, G_DLYFB, G_WINDRATE, G_WINDFORCE, G_OCTAVE,
+       G_MAGIC = 15 };
+#define G_MAGIC_V 0xA5u
+#define proj_octave() ((int)(PROJ_G(G_OCTAVE) <= 4u ? PROJ_G(G_OCTAVE) : 2u) - 2)   /* -2 .. +2 */
 #define PROJ_SYNC() ((proj.sync % 5u + 2u) % 5u)
 #define PROJ_CHORDS() ((proj.chord_bars % 14u + 3u) % 14u)
 

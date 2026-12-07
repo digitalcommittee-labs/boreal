@@ -67,6 +67,13 @@ void fm_part_level(int part, int pct);           /* 0 .. 100 */
 extern uint8_t fm_part_patch_set[FM_NPART];      /* the patch each part was last given (for tests) */
 void fm_part_keep(int part, int on);             /* 1: the part's held notes are never stolen (a drone) */
 void fm_part_cutoff(int part, int pct);          /* the part's low pass: 0 (40 Hz) .. 99 (5 kHz), 100 open */
+void fm_part_reso(int part, int pct);            /* that low pass's resonance: 0 none .. 100 a strong peak */
+void fm_part_send(int part, int on);             /* a scene's part through its FX (as made), or dry (0: the bass) */
+enum { FX_ON, FX_REV_WET, FX_DLY_WET, FX_REV_TYPE, FX_REV_LEN, FX_DLY_MS, FX_DLY_FB };
+void fm_fx(int which, int v);                    /* a scene's FX: FX_ON 1 its own (the parts sent through the delay,
+                                                  * then the reverb), 0 the instrument's reverb; wets, length,
+                                                  * feedback 0..100; type 0..5 (Plate, Room, Hall, Cathedral, Shimmer,
+                                                  * Dark); the delay's time in ms */
 /* a scene note: id FM_VOICE_ID..255 (the same id again re-plucks its voice); vel 1..127 (the patch's velocity
  * sensitivity: louder and brighter); pan 0 (left) .. 64 (center) .. 127 (right); dur_ms > 0 releases by itself
  * after that long, 0 holds until fm_voice_off */

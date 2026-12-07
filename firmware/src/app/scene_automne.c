@@ -681,17 +681,19 @@ static void au_step(uint32_t dt_ms)
         au.mist += fm_clampf(want - au.mist, -dt * 0.03f, dt * 0.03f);
     }
     {   /* the gusts */
-        float g = (float)au.kv[AK_WIND] * 0.01f;
+        float g = (float)PROJ_G(G_WINDRATE) * 0.01f, force = (float)PROJ_G(G_WINDFORCE) * 0.01f;   /* (the Elements
+                                                                                                 * page's Wind, Gusts) */
         if (g > 0.0f && (au.gust_next -= dt) <= 0.0f) {
             au.gust_next = 10.0f + 70.0f * (1.0f - g) * (0.5f + sc_frand());
             au_gust(sc_frand() < 0.7f ? 1.0f : -1.0f);
         }
         if (au.gust_to > 0.0f) {
-            au.gust = fm_minf(1.0f, au.gust + dt * 0.5f);
-            if (au.gust >= 1.0f)
+            au.gust = fm_minf(force, au.gust + dt * 0.5f);
+            if (au.gust >= force)
                 au.gust_to = 0.0f;
         } else if (au.gust > 0.0f)
             au.gust = fm_maxf(0.0f, au.gust - dt * 0.14f);
+        sc_pad_cutoff(au.kv[AK_SPACE], au.gust);   /* (the wind opening the pad's Cutoff) */
         {
             int m = (int)(15.0f + 65.0f * au.gust);
             if (m / 4 != au.wind_sent / 4) {
@@ -740,7 +742,7 @@ static void au_step(uint32_t dt_ms)
     cd_light(au.day < 0.15f || au.day > 0.85f ? SC_MINYO : SC_YO);
     au_bass_step();
     if (au.kv[AK_ANIMAL] && au.kv[AK_CALLS] && (au.call_next -= dt) <= 0.0f) {
-        au.call_next = sc_animal_wait(au.kv[AK_CALLS]);
+        au.call_next = sc_animal_wait(100);        /* (the calls: as often as they go, at random) */
         if (!cd_stopped && sc_animal_call(au.kv[AK_ANIMAL], au.kv[AK_ANIVOL]) >= 0)
             au.calls++;
     }
@@ -829,7 +831,7 @@ SC_SMALL static void au_knob(int i, int32_t e)
     }
     sc_knob_turn(&au.kv[i], e, AU_KNOB[i][0], AU_KNOB[i][1], AU_KNOB[i][2]);
     switch (i) {
-    case AK_SPACE: fm_part_cutoff(2, au.kv[i]); break;   /* (the drone's Cutoff) */
+    case AK_SPACE: sc_pad_cutoff(au.kv[i], au.gust); break;   /* (the pad's Cutoff, the wind opening it) */
     case AK_ACT: cd_activity((float)au.kv[AK_ACT] * 0.01f); break;
     case AK_ECHO: cd_echo_amount((float)au.kv[AK_ECHO] * 0.01f); break;
     case AK_ARC: cd_arc_amount((float)au.kv[AK_ARC] * 0.01f); break;
@@ -842,9 +844,9 @@ SC_SMALL static void au_knob(int i, int32_t e)
 
 SC_SMALL static void au_knob_text(int i, char *name, char *val)
 {
-    static const char *const N[SC_NKNOB] = {"Mood", "Activity", "Instrument", "Cutoff", "Notes", "Pad", "Air", "Bass",
-                                            "Air Type", "Leaves", "Echo", "Warmth", "Wind", "Mist", "Phrases",
-                                            "Tide", 0, 0, 0, 0, "Bass Type", "Pad Type", "Rests", 0, "Nature",
+    static const char *const N[SC_NKNOB] = {"Mood", "Activity", "Note", "Cutoff", "Note", "Pad", "Texture", "Bass",
+                                            "Texture", "Leaves", "Echo", "Warmth", "Wind", "Mist", "Phrases",
+                                            "Tide", 0, 0, 0, 0, "Bass", "Pad", "Rests", 0, "Nature",
                                             "Nature Vol", 0, 0, 0, 0, 0, 0, "Animals", "Animal Vol", "Calls", 0};
     static const char *const AIR[4] = {"Soft", "Leaves", "Leaves", "Insects"};
     if (i < 0 || i >= SC_NKNOB || !N[i] || AU_KNOB[i][1] <= AU_KNOB[i][0]) {

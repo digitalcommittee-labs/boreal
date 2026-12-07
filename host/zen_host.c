@@ -730,6 +730,14 @@ static int expect(const char *what, const char *val)
         got = (long)cd.chords;
     else if (!strcmp(what, "phrases"))
         got = (long)cd.phrases;
+    else if (what[0] == 'g' && what[1] >= '0' && what[1] <= '9')   /* a shared setting (PROJ_G) */
+        got = (long)PROJ_G(atoi(what + 1));
+    else if (!strcmp(what, "octave"))           /* the Key page's Octave (-2 .. +2) */
+        got = (long)proj_octave();
+    else if (!strcmp(what, "padcut"))           /* the pad's Cutoff as sent (the wind opening it); its highest */
+        got = (long)cd_cut_sent;
+    else if (!strcmp(what, "padcutmax"))
+        got = (long)cd_cut_max;
     else if (!strcmp(what, "stopped"))          /* PLAY: the music stopped */
         got = (long)cd_stopped;
     else if (!strcmp(what, "seqcur"))           /* the drone's own chord now (-1 none); the drone's root, upper, middle (cents) */

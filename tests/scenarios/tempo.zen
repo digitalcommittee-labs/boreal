@@ -33,12 +33,12 @@ spin K4 4
 wait 64000
 expect phrases >2
 expect phrases <6
-# EDIT again: away; FX: the pages from the first
+# EDIT again: Chords; again: away; SELECT: the pages from the first
 tap EDIT
 wait 100
 tap EDIT
 wait 100
-tap FX
+spin SELECT 1
 expect page 0
 # a MIDI clock at 100 BPM (a tick every 25 ms) leads the tempo while it comes in
 midi FA 00 00
