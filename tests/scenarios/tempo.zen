@@ -1,9 +1,9 @@
-# the Tempo page (EDIT): Tempo, Sync (the notes on its grid), Chords (every so many bars), Phrase (every so many
+# the Tempo page (GLO): Tempo, Sync (the notes on its grid), Chords (every so many bars), Phrase (every so many
 # bars the music turns over); a MIDI clock leads it while one comes in; kept with the project
 wait 2300
 expect scene 0
 expect bpm 80
-tap EDIT
+tap GLO
 wait 200
 expect page 9
 spin K1 40
@@ -26,17 +26,17 @@ expect scnotes >10
 # each new chord heard on its bar (the instrument, soft)
 expect marks >5
 # Phrase: 8 bars (16 s)
-tap EDIT
+tap GLO
 wait 200
 expect page 9
 spin K4 4
 wait 64000
 expect phrases >2
 expect phrases <6
-# EDIT again: Chords; again: away; SELECT: the pages from the first
-tap EDIT
+# GLO again: Key; again: Chords; SELECT: the pages from the first
+tap GLO
 wait 100
-tap EDIT
+tap GLO
 wait 100
 spin SELECT 1
 expect page 0

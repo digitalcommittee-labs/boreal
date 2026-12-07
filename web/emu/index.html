@@ -113,20 +113,20 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
     <h2>In a scene (the ambient mode)</h2>
     <ul>
       <li>The scene: Boreal, a winter night in the boreal forest.</li>
-      <li><b>SELECT</b>: the pages, left to right, round: <b>Main</b>, <b>Mix</b>, <b>Key</b>, <b>Sound</b>, <b>Nature</b>, <b>Elements</b>.</li>
+      <li><b>SELECT</b>: the pages, left to right, round: <b>Main</b>, <b>Mix</b>, <b>Sound</b>, <b>Nature</b>, <b>Elements</b>.</li>
       <li><b>KNOB 1–4</b>: the four settings on the page that's showing.</li>
       <li><b>FX</b>: the effects' own two pages. Press once: <b>Space</b> (Reverb: Plate, Room, Hall, Cathedral, Shimmer, Dark; its Length; the ping-pong delay's Time on the tempo, 1/16 to 1/2, dotted and triplets; Feedback). Again: <b>Color</b> (Chorus: wider, gently moving; Tape: a cassette's wobble, hiss and warmth; Warmth: the highs softened; Lo-Fi: an old sampler's grit). Again: away.</li>
       <li>The pages:
         <ul>
           <li><b>Main</b>: Cutoff (the pad's filter; the wind opens it), Bass Cut (the bass's own filter), Reverb and Delay (how much of each, dry to wet, on the notes, the pad and the animals; the delay feeds the reverb; the bass and the nature always dry). The notes and the pad lose their lows under 400 Hz, left to the bass.</li>
           <li><b>Mix</b>: Note, Pad, Bass, Texture (the air's hiss): their volumes.</li>
-          <li><b>Key</b>: Key (C to B), Range (Major, Minor, Pentatonic, Blues or Phrygian, each with Triad, Fifth or 7th chords), Octave (the notes only, −2 to +2: the pad and the bass stay where they are).</li>
           <li><b>Sound</b>: Note (Ice, Piano, Rhodes, Sine, Kalimba, Music Box, Vibes, Handpan, Harp, Bell, Furin, Mallet, Koto), Pad (Dark, Choir, Strings, Brass, Tremolo, Warm, Sweep, Bowl, Vapor, Celeste, Bowed, Ether), Bass (Sub, Reese, Saw, Square, Fuzz, Organ, Rumble), Texture.</li>
           <li><b>Nature</b>: Nature (Fire, Lake Ice, Brook, Trickle, Deep) and its volume, Animals (Owl, Loon, Wolf, Bullfrog, All) and their volume; they call at random.</li>
           <li><b>Elements</b>: Wind (how often it gusts), Gusts (how strong: a gust opens the pad's Cutoff, so lower the Cutoff to hear it), Activity (how many leaves and flakes, and so notes), Rests (the notes' silences now and then).</li>
         </ul></li>
-      <li><b>EDIT</b>: the <b>Tempo</b> page: Tempo (or a MIDI clock's), Sync (the notes on a 1/4, 1/8, 1/16 or 1/8 triplet grid), Chords (every 1/2 bar to 64 bars, or free), Phrase (every 1 to 64 bars the music turns over). <b>EDIT</b> again: the <b>Chords</b> page, the pad's chords in order, looped: Chord (1 to 8), Root (C2 to B5; Off ends the list there), Type (Maj Triad, Min Triad, Maj 7, Min 7, Fifth), Length (1 to 64 bars). <b>EDIT</b> a third time: away. The bass is felt best on headphones.</li>
-      <li><b>GLO</b>: painted look or pixel art.</li>
+      <li><b>GLO</b>: the <b>Tempo</b> page: Tempo (or a MIDI clock's), Sync (the notes on a 1/4, 1/8, 1/16 or 1/8 triplet grid), Chords (every 1/2 bar to 64 bars, or free), Phrase (every 1 to 64 bars the music turns over). <b>GLO</b> again: the <b>Key</b> page: Key (C to B), Range (Major, Minor, Pentatonic, Blues or Phrygian, each with Triad, Fifth or 7th chords), Octave (the notes only, −2 to +2). <b>GLO</b> a third time: the <b>Chords</b> page, the pad's chords in order, looped: Chord (1 to 8), Root (C2 to B5; Off ends the list there), Type (Maj Triad, Min Triad, Maj 7, Min 7, Fifth), Length (1 to 64 bars). <b>GLO</b> a fourth time: away. The bass is felt best on headphones.</li>
+      <li><b>EDIT</b>: painted look or pixel art.</li>
+      <li><b>LFO</b>: the scene's notes sent out over MIDI (lit while on).</li>
       <li><b>ENV</b>: the panel's lights: on, auto (out after 30 s untouched) or off.</li>
       <li><b>PLAY</b>: Play / Stop. Stop fades every sound out: the notes, the pad, the bass, the nature, the air and the animals (the picture goes on). Play starts again from the first bar (the Chords page's first chord). MIDI Start and Stop do the same.</li>
       <li><b>HOME</b>
@@ -341,7 +341,7 @@ function hit(c, cls) {
 // what each control does, on hover, in a scene and in the instrument (the help below says the same)
 const TIP = { FX: "Scene: the effects (Space, then Color). Instrument: the sound page",
   SEL: "Scene: the next page. Instrument: tap equal / just tuning, hold the tuning page", ENV: "Scene: the panel's lights: on, auto (out after 30 s untouched), off",
-  LFO: "Instrument: vibrato on / off", EDIT: "Scene: the Tempo page (Tempo, Sync, Chords, Phrase). Instrument: the bend page", GLO: "Scene: painted look / pixel art. Instrument: mono / poly",
+  LFO: "Scene: the notes out over MIDI. Instrument: vibrato on / off", EDIT: "Scene: painted look / pixel art. Instrument: the bend page", GLO: "Scene: Tempo, then Key, then Chords. Instrument: mono / poly",
   HOME: "Tap: the battery and scene (scene) or the home page (instrument). Hold: switch between scene and instrument",
   SAVE: "Tap: save now. Hold 3 s: reset everything", ARP: "Instrument: trill on / off",
   SEQ: "Scene: the sleep timer (each press the next time). Instrument: black keys upper row / ornaments",

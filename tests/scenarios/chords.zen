@@ -1,15 +1,18 @@
-# the Chords page (EDIT twice): the drone's own chords in turn, each its root, type and length; the drone (and the
+# the Chords page (GLO three times: Tempo, Key, Chords): the drone's own chords in turn, each its root, type and length; the drone (and the
 # bass) sound them, each new one heard soft on its bar; Root Off ends them; kept with the project
 wait 2300
 expect scene 0
 expect seqcur -1
 # 120 BPM: a bar every 2 s
-tap EDIT
+tap GLO
 wait 200
 spin K1 40
 wait 200
 expect bpm 120
-tap EDIT
+tap GLO
+wait 200
+expect page 13
+tap GLO
 wait 200
 expect page 10
 # Chord 1: A3, Minor Triad, 1 bar (4 bars as made: back three). Root: Off, C2 .. B5
@@ -48,9 +51,11 @@ wavstop
 expect seqsteps >9
 expect marks >0
 # Chord 2 off: only the first, held
-tap EDIT
+tap GLO
 wait 200
-tap EDIT
+tap GLO
+wait 200
+tap GLO
 wait 200
 expect page 10
 spin K1 -2
@@ -64,9 +69,11 @@ reboot
 wait 2500
 expect seqcur 0
 # Chord 1 off: the drone as before (the scene's harmony)
-tap EDIT
+tap GLO
 wait 200
-tap EDIT
+tap GLO
+wait 200
+tap GLO
 wait 200
 spin K1 -1
 spin K2 -22

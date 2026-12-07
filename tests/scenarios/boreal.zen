@@ -7,8 +7,8 @@ expect knob1 30
 expect knob9 35
 expect textfit 0
 expect flakes >5
-# six pages: Main, Mix, Key, Sound, Nature, Elements (as made: Bass 35 Sub, Lake Ice, Cutoff open)
-expect npage 6
+# five pages: Main, Mix, Sound, Nature, Elements (Key: GLO's) (as made: Bass 35 Sub, Lake Ice, Cutoff open)
+expect npage 5
 expect knob3 100
 expect knob7 35
 expect knob20 0
@@ -36,7 +36,7 @@ expect bogusts >0
 # the bass drone: under it all, on the chord's root
 expect basses >0
 expect voice56 >-1
-# the Sound page (SELECT: the bar shown at the first page, then three on): Bass to Growl
+# the Sound page (SELECT: the bar shown at the first page, then two on): Bass to Saw
 spin SELECT 1
 wait 250
 expect page 0
@@ -44,9 +44,7 @@ spin SELECT 1
 wait 250
 spin SELECT 1
 wait 250
-spin SELECT 1
-wait 250
-expect page 3
+expect page 2
 spin K3 2
 expect knob20 2
 # the Elements page: Rests off, on again
@@ -54,7 +52,7 @@ spin SELECT 1
 wait 250
 spin SELECT 1
 wait 250
-expect page 5
+expect page 4
 spin K4 1
 expect knob22 1
 expect norests 1
@@ -69,7 +67,7 @@ spin SELECT 1
 wait 250
 spin SELECT -1
 wait 250
-expect page 4
+expect page 3
 spin K1 -1
 expect knob24 1
 spin K2 20
@@ -83,19 +81,19 @@ wait 60000
 wavstop
 expect owls2 >0
 shot boreal_naturepage.png
-# CC 20..43: the pages' knobs in order (34 the Sound page's Bass, 36 the Nature page's Nature)
-midi B0 22 00
-midi B0 24 7F
+# CC 20..39: the pages' knobs in order (30 the Sound page's Bass, 32 the Nature page's Nature)
+midi B0 1E 00
+midi B0 20 7F
 wait 200
 expect knob20 0
 expect knob24 5
-midi B0 24 30
+midi B0 20 30
 wait 200
 expect knob24 2
 # windy: often, strong gusts open the pad's Cutoff (lowered)
 spin SELECT 1
 wait 250
-expect page 5
+expect page 4
 spin K1 60
 spin K2 50
 spin SELECT 1
@@ -111,10 +109,10 @@ wait 30000
 wavstop
 expect nvoices <20
 expect peak_db_max <0
-tap GLO
+tap EDIT
 wait 2000
 shot boreal_pixel.png
-tap GLO
+tap EDIT
 press HOME
 wait 800
 release HOME

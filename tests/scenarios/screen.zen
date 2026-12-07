@@ -36,10 +36,10 @@ tapkey b9
 wait 20000
 expect stale 0
 expect race 0
-# the pages' tabs over the bar; only the buttons with a use dim (FX, SEL, SEQ, GLO,
-# PLAY, SAVE, HOME, the octaves), the rest dark (REC, EDIT, ENV, ARP, LFO); no flash on the keys
+# the pages' tabs over the bar; only the buttons with a use dim (FX, SEL, SEQ, GLO, EDIT,
+# PLAY, SAVE, HOME, the octaves), the rest dark (REC, ARP; LFO lit only while MIDI out is on); no flash on the keys
 expect ledFX 1
-expect ledEDIT 0
+expect ledEDIT 1
 # (REC glows dim in testing builds, as the tests run: it shows the load readout; dark in a release)
 expect ledREC 1
 expect ledPLAY 1
@@ -47,16 +47,14 @@ expect ledGLO 1
 expect ledSEL 1
 expect ledARP 0
 expect ledSEQ 1
-expect ledLFO 1
-# SELECT: the six pages left to right, round (the bar hidden: shown where it was); FX: its own two pages
+expect ledLFO 0
+# SELECT: the five pages left to right, round (the bar hidden: shown where it was); FX: its own two pages
 spin SELECT 1
 wait 250
 expect page 0
 spin SELECT 1
 wait 250
 expect page 1
-spin SELECT 1
-wait 250
 spin SELECT 1
 wait 250
 spin SELECT 1

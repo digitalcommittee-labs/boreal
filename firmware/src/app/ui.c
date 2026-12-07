@@ -827,7 +827,8 @@ static int amb_leds(void)
         plat_leds(0, 0);
         return 1;
     }
-    db = (1u << B_FX) | (1u << B_SEL) | (1u << B_ENV) | (1u << B_SEQ) | (1u << B_GLO) | (1u << B_PLAY) | (1u << B_SAVE) | (1u << B_HOME) |
+    db = (1u << B_FX) | (1u << B_SEL) | (1u << B_ENV) | (1u << B_SEQ) | (1u << B_GLO) | (1u << B_EDIT) | (1u << B_PLAY) |
+         (1u << B_SAVE) | (1u << B_HOME) |
          (1u << B_OCTDN) | (1u << B_OCTUP) | (ZN_HUD ? 1u << B_REC : 0u);   /* (REC: the testing builds'
                                                        * readout) */
     for (i = 0; i < FM_NWHITE; i++)
@@ -836,8 +837,7 @@ static int amb_leds(void)
         dk |= 1u << BLACK_K[i];
     if (amb.sleep)
         b |= 1u << B_SEQ;                          /* (the sleep timer running: bright) */
-    db |= 1u << B_LFO;                             /* (LFO: MIDI out; bright while on) */
-    if (proj.midi_out)
+    if (proj.midi_out)                             /* (LFO: MIDI out; lit while on, else dark) */
         b |= 1u << B_LFO;
     plat_leds_dim(db & ~b, dk & ~k);
     plat_leds(b, k);
@@ -1482,10 +1482,11 @@ static void amb_fade_tick(uint32_t dt)
 /* the pages, in order (SELECT turns through them, round; FX: the FX page; EDIT: Tempo, Chords): each four knobs
  * (-1 none). A scene's own knobs by number (both scenes keep the same numbers for the same thing), the Key page's
  * 16..18, the shared settings SC_G0 + G_* */
-#define AMB_NP 6
-enum { AP_MAIN, AP_MIX, AP_KEY, AP_SOUND, AP_NATURE, AP_ELEM };
-static const char *const AMB_PN[AMB_NP] = {"Main", "Mix", "Key", "Sound", "Nature", "Elements"};
-static const char *const AMB_PN_SHORT[AMB_NP] = {"Main", "Mix", "Key", "Snd", "Nat", "Elem"};
+#define AMB_NP 5
+enum { AP_MAIN, AP_MIX, AP_SOUND, AP_NATURE, AP_ELEM };
+static const char *const AMB_PN[AMB_NP] = {"Main", "Mix", "Sound", "Nature", "Elements"};
+static const char *const AMB_PN_SHORT[AMB_NP] = {"Main", "Mix", "Snd", "Nat", "Elem"};
+#define AMB_KEY_PAGE (SC_NPAGE + 4)                 /* (GLO's second, between Tempo and Chords) */
 /* the FX button's own pages (not among SELECT's): Space (the reverb, the delay), Color (chorus, tape, warmth, lo-fi) */
 #define AMB_FX_PAGE (SC_NPAGE + 2)
 #define AMB_FX2_PAGE (SC_NPAGE + 3)
@@ -1495,7 +1496,6 @@ static const int8_t AMB_PK[AMB_NP][4] = {
     {3, SC_G0 + G_BASSCUT, SC_G0 + G_REVWET, SC_G0 + G_DLYWET},       /* Main: Cutoff (the pad's), Bass Cut, Reverb,
                                                                        * Delay */
     {4, 5, 7, 6},                                                     /* Mix: Note, Pad, Bass, Texture */
-    {SC_KEY0, SC_KEY0 + 1, SC_KEY0 + 2, -1},                          /* Key: Key, Range, Octave */
     {2, 21, 20, 8},                                                   /* Sound: Note, Pad, Bass, Texture */
     {24, 25, 32, 33},                                                 /* Nature: Nature, its volume, Animals, theirs */
     {SC_G0 + G_WINDRATE, SC_G0 + G_WINDFORCE, 1, 22},                 /* Elements: Wind, Gusts, Activity, Rests */
@@ -1512,12 +1512,14 @@ static int amb_knob_at(int p)                     /* knob place p (a page x 4 + 
         return SC_SEQ0 + j;
     if (pg == AMB_FX_PAGE || pg == AMB_FX2_PAGE)
         return AMB_FXK[pg - AMB_FX_PAGE][j];
+    if (pg == AMB_KEY_PAGE)
+        return j < 3 ? SC_KEY0 + j : -1;
     return -1;
 }
 static int amb_knob_pos(int n)
 {
     int p;
-    for (p = 0; p < (AMB_FX2_PAGE + 1) * 4; p++)
+    for (p = 0; p < (AMB_KEY_PAGE + 1) * 4; p++)
         if (amb_knob_at(p) == n)
             return p;
     return -1;
@@ -1596,11 +1598,12 @@ static void amb_button(int b)                      /* on release, unless the pre
     case B_SEL:                                    /* the next page, round (as SELECT turned right) */
         amb_page(plat_ms() < amb.touch_until && amb.page < AMB_NP ? amb.page + 1 : amb.page < AMB_NP ? amb.page : 0);
         break;
-    case B_EDIT:                                   /* the Tempo page; EDIT again (shown): the Chords page; again: away */
+    case B_GLO:                                    /* the Tempo page; GLO again (shown): Key, then Chords; again: away */
+        amb.welcome_until = 0;
         if (amb.page == AMB_SEQ_PAGE && plat_ms() < amb.touch_until)
             amb.touch_until = 0;
-        else if (amb.page == AMB_TEMPO_PAGE && plat_ms() < amb.touch_until) {
-            amb.page = AMB_SEQ_PAGE;
+        else if ((amb.page == AMB_TEMPO_PAGE || amb.page == AMB_KEY_PAGE) && plat_ms() < amb.touch_until) {
+            amb.page = amb.page == AMB_TEMPO_PAGE ? AMB_KEY_PAGE : AMB_SEQ_PAGE;
             amb.touched = -1;
             amb.touch_until = plat_ms() + 3000u;
         } else {
@@ -1632,7 +1635,7 @@ static void amb_button(int b)                      /* on release, unless the pre
         hud.show = (uint8_t)!hud.show;
         break;
 #endif
-    case B_GLO:                                    /* painterly / pixel art (was ENV) */
+    case B_EDIT:                                   /* painterly / pixel art */
         proj.style = (uint8_t)!proj.style;
         mark_dirty();
         r8_set_style(proj.style);
@@ -1858,9 +1861,10 @@ static void amb_midi_in(void)
                     fm_voice_off(AMB_LIVE_ID + i);
             for (i = 0; i < AMB_NLIVE; i++)
                 amb_mi.live[i].on = 0;
-        } else if (st == 0xB0u && n >= 20u && n < 28u + 4u * AMB_NP) {   /* CC 20..51: the pages' knobs in order,
-                                                                         * then the FX pages' */
-            int k = n < 20u + 4u * AMB_NP ? amb_knob_at((int)n - 20) : amb_knob_at(AMB_FX_PAGE * 4 + (int)n - 20 - 4 * AMB_NP);
+        } else if (st == 0xB0u && n >= 20u && n < 32u + 4u * AMB_NP) {   /* CC 20..51: the pages' knobs in order,
+                                                                         * then FX's two pages', then the Key page's */
+            int c = (int)n - 20, pg = c / 4 < AMB_NP ? c / 4 : c / 4 - AMB_NP < 2 ? AMB_FX_PAGE + c / 4 - AMB_NP : AMB_KEY_PAGE,
+                k = amb_knob_at(pg * 4 + c % 4);
             if (k >= 0)
                 amb_mi.cc[k] = (int16_t)v;
         } else if (st == 0xB0u && n == 1u)
@@ -2229,12 +2233,14 @@ static void amb_overlay(int32_t sy, int32_t sh)
         int i;
         cv_round(4, 178, 232, 58, 6, K_PANEL);
         int np = amb_npage(), tw = 235 / np;
-        if (amb.page >= AMB_TEMPO_PAGE) {          /* (EDIT's pages, FX's: their own two tabs) */
-            int fx = amb.page >= AMB_FX_PAGE, sq = amb.page == AMB_SEQ_PAGE || amb.page == AMB_FX2_PAGE;
-            cv_round(4, 161, 60, 16, 4, sq ? K_BG : K_PANEL);
-            text_c(34, 162, &FONT_XS, fx ? "Space" : "Tempo", sq ? K_DIM : K_KOTO);
-            cv_round(66, 161, 60, 16, 4, sq ? K_PANEL : K_BG);
-            text_c(96, 162, &FONT_XS, fx ? "Color" : "Chords", sq ? K_KOTO : K_DIM);
+        if (amb.page >= AMB_TEMPO_PAGE) {          /* (GLO's pages, FX's: their own tabs) */
+            static const char *const GT[3] = {"Tempo", "Key", "Chords"}, *const FT[2] = {"Space", "Color"};
+            int fx = amb.page == AMB_FX_PAGE || amb.page == AMB_FX2_PAGE, n = fx ? 2 : 3, t,
+                on = fx ? amb.page - AMB_FX_PAGE : amb.page == AMB_TEMPO_PAGE ? 0 : amb.page == AMB_KEY_PAGE ? 1 : 2;
+            for (t = 0; t < n; t++) {
+                cv_round(4 + t * 62, 161, 60, 16, 4, t == on ? K_PANEL : K_BG);
+                text_c(34 + t * 62, 162, &FONT_XS, fx ? FT[t] : GT[t], t == on ? K_KOTO : K_DIM);
+            }
             np = 0;
         }
         for (i = 0; i < np; i++) {                   /* the pages' tabs over the bar, the one shown lit */
