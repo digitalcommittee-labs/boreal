@@ -134,11 +134,12 @@ tap EDIT
 wait 2000
 shot boreal_pixel.png
 tap EDIT
+# HOME held: nothing now (no koto mode), the scene plays on
 press HOME
 wait 800
 release HOME
 wait 6000
-expect mode 0
-expect nvoices 0
+expect mode 1
+expect nvoices >0
 expect stale 0
 expect race 0

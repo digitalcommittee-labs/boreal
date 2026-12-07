@@ -1,5 +1,5 @@
 # the panel's lights (ENV): On, then Auto (all out after 30 s untouched, back at a touch),
-# Off (none, a press does not bring them back), On again (they stay); the koto keeps its own lights whatever the setting
+# Off (none, a press does not bring them back), On again (they stay)
 wait 800
 expect ledFX 1
 expect ledENV 1
@@ -33,8 +33,3 @@ tap ENV
 tap ENV
 wait 300
 expect ledFX 0
-press HOME
-wait 1500
-release HOME
-wait 500
-expect ledHOME 2

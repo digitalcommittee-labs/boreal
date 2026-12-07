@@ -1304,6 +1304,7 @@ static void amb_leave(void)
 
 static void mode_set(int m)
 {
+    m = 1;                                         /* Boreal: always the scene (the koto mode is gone) */
     if (m == proj.mode)
         return;
     fm_panic();                                    /* nothing of one mode rings on into the other */
@@ -1657,7 +1658,7 @@ static void amb_button(int b)                      /* on release, unless the pre
         say("LIGHTS", AMB_LEDS_NAME[proj.leds]);
         break;
     case B_SAVE: amb_quiet_save(1); break;
-    case B_HOME:                                   /* a tap (held: the instrument): the status card for 3 s */
+    case B_HOME:                                   /* a tap: the status card for 3 s */
         amb.status_until = plat_ms() + 3000u;
         amb.touch_until = 0;
         break;
@@ -1935,10 +1936,7 @@ static void amb_input(void)
             amb_button((int)i);
         }
     }
-    if (home_held()) {
-        mode_set(0);
-        return;
-    }
+    (void)home_held();                             /* (Boreal: no koto mode any more; HOME held does nothing) */
     if (save_hold())
         return;
     amb_midi_in();                                 /* (live control: CCs, notes on the scene's parts, programs) */

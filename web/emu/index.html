@@ -83,7 +83,7 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
 <p class="turn">Turn your phone sideways for bigger controls.</p>
 <div class="device" id="device">
   <svg id="panel" viewBox="0 0 1000 640" aria-hidden="true"></svg>
-  <canvas id="screen" width="240" height="240" role="img" aria-label="The FM-1 screen: the scene's picture, or the instrument's page"></canvas>
+  <canvas id="screen" width="240" height="240" role="img" aria-label="The FM-1 screen: the scene's picture"></canvas>
   <div class="start" id="start"><button id="go">Switch on</button></div>
 </div>
 
@@ -105,10 +105,6 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
     </ul>
   </section>
 
-  <p class="modes">Boreal has two modes, and the same buttons and keys do different things in each: <b>a scene</b>
-    (the ambient mode it starts in) and <b>the koto instrument</b>. Hold <b>HOME</b> to switch between them; the screen
-    shows which one you're in.</p>
-
   <section>
     <h2>In a scene (the ambient mode)</h2>
     <ul>
@@ -129,11 +125,7 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
       <li><b>LFO</b>: the scene's notes sent out over MIDI (lit while on).</li>
       <li><b>ENV</b>: the panel's lights: on, auto (out after 30 s untouched) or off.</li>
       <li><b>PLAY</b>: Play / Stop. Stop fades every sound out: the notes, the pad, the bass, the nature, the air and the animals (the picture goes on). Play starts again from the first bar (the Chords page's first chord). MIDI Start and Stop do the same.</li>
-      <li><b>HOME</b>
-        <ul>
-          <li>Tap: the battery, the lights and the scene.</li>
-          <li>Hold: the koto instrument (below); hold again to come back.</li>
-        </ul></li>
+      <li><b>HOME</b>: the battery, the lights and the scene.</li>
       <li><b>LFO</b>: MIDI out on or off: the scene's notes go out over USB MIDI (channel 1 notes, 3 drone, 4 the rest). On the FM-1 only.</li>
       <li><b>SAVE</b>
         <ul>
@@ -152,28 +144,6 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
         </ul></li>
     </ul>
     <p>Everything the scenes do is in <a href="../guide/">the guide</a>.</p>
-  </section>
-
-  <section>
-    <h2>In the koto instrument (hold HOME)</h2>
-    <ul>
-      <li><b>White keys</b>: mi fa la ti do, three times, and a top mi (the ST-50's lower row). The lit keys are the tonics.</li>
-      <li><b>Black keys</b>: the upper row (fa♯ sol ti♭ do♯ re). With <b>SEQ</b> on, ornaments: vibrato, trill, damp, strong pluck.</li>
-      <li><b>SELECT</b>: 本数 (the key). <b>PRESETS</b>: the instrument. <b>ALGORITHM</b>: the scale (IN, YŌ, MIN'YŌ).</li>
-      <li><b>KNOB 1–4</b>: the four values on the screen.
-        <ul>
-          <li>HOME page: 余韻 (ring), trill rate, vibrato depth, reverb.</li>
-          <li><b>FX</b>: the sound page. <b>EDIT</b>: the bend page.</li>
-        </ul></li>
-      <li><b>LFO</b>: vibrato. <b>ARP</b>: trill. <b>GLO</b>: mono or poly.</li>
-      <li><b>SEL</b>
-        <ul>
-          <li>Tap: equal (平均律) or just (純正律) tuning.</li>
-          <li>Hold: the tuning page.</li>
-        </ul></li>
-      <li><b>OCT− / OCT+</b>: with a note held, a sprung bend down or up; with none, the octave.</li>
-      <li><b>SAVE</b>: tap to save, hold 3 seconds to reset everything. <b>HOME</b> held: back to the scene.</li>
-    </ul>
   </section>
 
   <div class="cols">
@@ -201,23 +171,21 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
   <section>
     <h2>Keyboard shortcuts</h2>
     <p>These work while the page has focus (not in a text field); the switch under the panel turns them off. Each key
-      presses a control on the panel, so what it does depends on the mode.</p>
+      presses a control on the panel.</p>
     <div class="tablewrap"><table>
-      <thead><tr><th scope="col">Key</th><th scope="col">Presses</th><th scope="col">In a scene</th><th scope="col">In the koto instrument</th></tr></thead>
+      <thead><tr><th scope="col">Key</th><th scope="col">Presses</th><th scope="col">Does</th></tr></thead>
       <tbody>
         <tr><th scope="row"><kbd>Q</kbd>–<kbd>I</kbd>, <kbd>A</kbd>–<kbd>K</kbd></th><td>White keys 1–8, 9–16</td>
-          <td>Notes that fit the music; the scene answers</td><td>mi fa la ti do ×3 and a top mi</td></tr>
+          <td>Notes that fit the music; the scene answers</td></tr>
         <tr><th scope="row"><kbd>1</kbd>–<kbd>0</kbd>, <kbd>-</kbd></th><td>Black keys 1–11</td>
-          <td>The scene's own: harp, pebbles or firefly flashes; the top key the bamboo or a breeze</td>
-          <td>The upper row (fa♯ sol ti♭ do♯ re), or ornaments with SEQ on</td></tr>
+          <td>A low note and a curtain of light; the top key a gust of wind</td></tr>
         <tr><th scope="row"><kbd>Z</kbd> / <kbd>X</kbd></th><td>OCT− / OCT+</td>
-          <td>The notes an octave down / up</td><td>With a note held: bend down / up. With none: the octave</td></tr>
+          <td>The notes an octave down / up</td></tr>
         <tr><th scope="row"><kbd>↑</kbd> / <kbd>↓</kbd></th><td>SELECT</td>
-          <td>The pages: next / previous</td><td>本数 (the key)</td></tr>
+          <td>The pages: next / previous</td></tr>
         <tr><th scope="row"><kbd>Esc</kbd></th><td>HOME</td>
-          <td>Tap: battery and scene. Hold: to the koto</td><td>Tap: the home page. Hold: back to the scene</td></tr>
-        <tr><th scope="row"><kbd>Shift</kbd></th><td>LFO</td><td>Not used</td><td>Vibrato on / off</td></tr>
-        <tr><th scope="row"><kbd>/</kbd></th><td>ARP</td><td>Not used</td><td>Trill on / off</td></tr>
+          <td>Battery, lights and scene</td></tr>
+        <tr><th scope="row"><kbd>Shift</kbd></th><td>LFO</td><td>The notes out over MIDI, on / off</td></tr>
       </tbody>
     </table></div>
     <p>Every other control (FX, SEL, ENV, GLO, PLAY, SAVE and the knobs) is on the panel: click it, or reach it with
@@ -337,18 +305,18 @@ function hit(c, cls) {
   device.insertBefore(d, document.getElementById("start"));
   c.hit = d;
 }
-// what each control does, on hover, in a scene and in the instrument (the help below says the same)
-const TIP = { FX: "Scene: the effects (Space, then Color). Instrument: the sound page",
-  SEL: "Scene: the next page. Instrument: tap equal / just tuning, hold the tuning page", ENV: "Scene: the panel's lights: on, auto (out after 30 s untouched), off",
-  LFO: "Scene: the notes out over MIDI. Instrument: vibrato on / off", EDIT: "Scene: painted look / pixel art. Instrument: the bend page", GLO: "Scene: Tempo, then Key, then Chords. Instrument: mono / poly",
-  HOME: "Tap: the battery and scene (scene) or the home page (instrument). Hold: switch between scene and instrument",
-  SAVE: "Tap: save now. Hold 3 s: reset everything", ARP: "Instrument: trill on / off",
-  SEQ: "Scene: not used. Instrument: black keys upper row / ornaments",
-  PLAY: "Scene: play / stop the music", REC: "Not used",
-  "OCT-": "Scene: notes an octave down. Instrument: a note held bends down, none octave down",
-  "OCT+": "Scene: notes an octave up. Instrument: a note held bends up, none octave up",
-  SELECT: "Scene: the pages of settings. Instrument: 本数 (the key)", PRESETS: "Instrument: the instrument",
-  ALGORITHM: "Instrument: the scale",
+// what each control does, on hover (the help below says the same)
+const TIP = { FX: "The effects (Space, then Color)",
+  SEL: "The next page", ENV: "The panel's lights: on, auto (out after 30 s untouched), off",
+  LFO: "The notes out over MIDI", EDIT: "Painted look / pixel art", GLO: "Tempo, then Key, then Chords",
+  HOME: "The battery, the lights and the scene",
+  SAVE: "Tap: save now. Hold 3 s: reset everything", ARP: "Not used",
+  SEQ: "Not used",
+  PLAY: "Play / stop the music", REC: "Not used",
+  "OCT-": "The notes an octave down",
+  "OCT+": "The notes an octave up",
+  SELECT: "The pages of settings", PRESETS: "Not used",
+  ALGORITHM: "Not used",
   KNOB1: "The first setting on the page shown", KNOB2: "The second setting on the page shown",
   KNOB3: "The third setting on the page shown", KNOB4: "The fourth setting on the page shown",
   MASTER: "Volume" };
@@ -356,8 +324,8 @@ for (const [n, c] of [...Object.entries(buttons), ...Object.entries(knobs)]) if 
 for (const [n, k] of Object.entries(knobs))                 // an endless knob: turned by the arrow keys
   if (k.role !== "master") k.g.setAttribute("aria-description", (TIP[n] ? TIP[n] + ". " : "") + "Arrow keys turn it; Page Up and Page Down turn it faster");
 keys.forEach((k, i) => k.g.setAttribute("aria-description", WHITE_K.includes(i)
-  ? "In a scene: a note that fits the music, and the scene answers. In the instrument: a note"
-  : "In a scene: the scene's own (a harp, a pebble, a firefly's flash; the top key the bamboo or a breeze). In the instrument: a note or an ornament"));
+  ? "A note that fits the music, and the scene answers"
+  : "A low note and a curtain of light; the top key a gust of wind"));
 for (const k of Object.values(knobs)) hit(k, "knob");
 for (const b of Object.values(buttons)) hit(b);
 keys.forEach((k) => hit(k));
