@@ -618,7 +618,7 @@ SC_SMALL static void au_enter(uint32_t seed, int16_t *kv)
     fm_part_patch(5, ZN_RIN);
     fm_part_patch(7, AU_BASS_SLOT[kv[AK_BASST] % 3]);
     fm_part_release(1, 3200);
-    fm_part_release(2, 5000);
+    fm_part_release(2, 9000);                     /* (the pad: a long fade, one chord into the next) */
     fm_part_release(3, 2000);
     fm_part_release(4, 7500);
     fm_part_release(5, 4000);

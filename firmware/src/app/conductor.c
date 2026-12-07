@@ -95,6 +95,9 @@ static struct {
     float tokens, rate;                    /* notes available, notes a second */
     uint32_t gap;                          /* the least time between two plucks, ms */
     uint32_t last_ms, now_ms;              /* the last note, the conductor's clock */
+    uint32_t tail_ms[3];                   /* a pad voice the chord moved off: held on until then (the next chord
+                                            * rising under it), then let go (its long release): a crossfade */
+    int tail_id[3];
     int last_deg, pluck_n, run_n;
     int lo, n;                             /* the range: white keys lo .. lo+n-1 (0..15) */
     int chord, chord_left_ms;
@@ -492,6 +495,8 @@ static void cd_dv_breath(int i, const float *cents)
         return;
     }
     cd.dv[i].bank ^= 1;
+    if (cd.tail_ms[i] && cd.tail_id[i] == CD_DRONE + 2 * i + cd.dv[i].bank)
+        cd.tail_ms[i] = 0;                            /* (its held tail, chords quicker than the fade: taken over) */
     cd_voice(CD_DRONE + 2 * i + cd.dv[i].bank, 2, cents[i], i == 2 ? 50 : 60 + (int)(sc_rnd() % 8u),
              i == 0 ? 64 : i == 1 ? 84 : 44, 0);
     cd.dv[i].on = 1;
@@ -524,7 +529,14 @@ static void cd_drone_set(int change)
         }
         if (fm_fabsf(cd.dv[i].cents - cents[i]) < 1.0f)
             continue;                                 /* (the new chord keeps it) */
-        cd_dv_off(i);
+        if (change == 2 && cd.dv[i].on) {             /* (on the bar: held on ~3 s as the new one rises, then let go) */
+            if (cd.tail_ms[i])
+                fm_voice_off(cd.tail_id[i]);
+            cd.tail_id[i] = CD_DRONE + 2 * i + cd.dv[i].bank;
+            cd.tail_ms[i] = cd.now_ms + 3000u;
+            cd.dv[i].on = 0;
+        } else
+            cd_dv_off(i);
         cd.dv[i].cents = cents[i];
         cd.dv[i].t = 0.0f;
         cd.dv[i].hold = 0.0f;
@@ -554,7 +566,8 @@ static void cd_chord_mark(void)
             r += 1200.0f;
         while (r - 1200.0f >= lo)
             r -= 1200.0f;
-        int room = (int)fm_nvoices <= FM_NVOICE - 3 ? 4 : 0;   /* (a crowd: none; a voice taken fades out, no click) */
+        int room = 3;                                  /* (three notes: a voice taken is a fading note's, never the
+                                                       * pad's or the bass's (kept), and fades out: no click) */
         for (g = 0; g < 4 && iv[g] >= 0; g++) {
             if (n >= room)
                 break;
@@ -569,7 +582,7 @@ static void cd_chord_mark(void)
         int d = ((k % cd_nd()) + cd_nd()) % cd_nd();
         if (k < 0 || !(m >> d & 1))
             continue;
-        if ((int)fm_nvoices > FM_NVOICE - 3)
+        if (n >= 3)
             break;
         cd_voice(CD_PLUCK + (cd.pluck_n++ & 15), 1, cd_cents(k), n ? 38 : 50, cd_pan(0.35f + 0.1f * (float)n), 2600);
         n++;
@@ -756,9 +769,12 @@ static void cd_drone(int on)
     fm_part_keep(2, on);
     if (on)
         cd_drone_set(0);
-    else
+    else {
         for (k = 0; k < 2 * CD_NDV; k++)
             fm_voice_off(CD_DRONE + k);
+        for (k = 0; k < CD_NDV; k++)
+            cd.tail_ms[k] = 0;                  /* (the held tails: let go with the rest) */
+    }
 }
 
 /* the loops: a few of the motif's notes on each, at random steps (three to five: the longer, the more) */
@@ -906,6 +922,8 @@ static void cd_play(int on)
     if (!on) {
         cd_stopped = 1;
         fm_voice_all_off();                   /* (the notes, and the animals' calls fading out: everything stops) */
+        for (j = 0; j < CD_NDV; j++)
+            cd.tail_ms[j] = 0;
         for (j = 0; j < CD_NECHO; j++)
             cd.echo[j].at = 0;
         for (j = 0; j < CD_NRUN; j++)
@@ -1322,6 +1340,10 @@ static void cd_step(uint32_t dt_ms)
         for (j = 0; j < CD_NDV; j++)
             sounding += cd.dv[j].on;
         for (j = 0; j < CD_NDV; j++) {
+            if (cd.tail_ms[j] && (int32_t)(cd.now_ms - cd.tail_ms[j]) >= 0) {
+                fm_voice_off(cd.tail_id[j]);          /* (the last chord's voice: let go now, fading) */
+                cd.tail_ms[j] = 0;
+            }
             cd.dv[j].t += dt;
             if (cd.dv[j].on && cd.dv[j].t >= cd.dv[j].hold) {
                 if (sounding > 1 || cd.dv[j].t >= cd.dv[j].len) {

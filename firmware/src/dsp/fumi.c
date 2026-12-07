@@ -401,10 +401,11 @@ static int alloc_voice(void)
     for (i = 0; i < FM_NVOICE; i++)
         if (!vc[i].live)
             return i;
-    for (i = 0; i < FM_NVOICE; i++) {              /* steal: a released voice first, else the oldest */
-        uint32_t o = vc[i].order + (vc[i].down ? 0x80000000u : 0u);
+    for (i = 0; i < FM_NVOICE; i++) {              /* steal: a released voice first (a kept part's, the pad's
+                                                    * fading chord, after the others'), else the oldest */
+        uint32_t o = (vc[i].order & 0x3FFFFFFFu) + (vc[i].down ? 0x80000000u : parts[vc[i].part].keep ? 0x40000000u : 0u);
         if (vc[i].down && parts[vc[i].part].keep)
-            continue;                              /* a kept part's held note (the drone): never */
+            continue;                              /* a kept part's held note (the pad): never */
         if (o < oldest) {
             oldest = o;
             best = i;
@@ -493,7 +494,7 @@ static void slide_to(int i, int id, float cents, float next_up)
 }
 
 /* key-up: 余韻 is the release. The FM6 envelope is not told (its own R4 would cut a long 余韻 short): the
- * note keeps decaying as it would under a held key and the 余韻 gain takes it away, 20 ms .. 8 s */
+ * note keeps decaying as it would under a held key and the 余韻 gain takes it away, 20 ms .. 12 s */
 static void midi_off(const voice_t *v)            /* the note-off for a key's voice: at the key-up, or when its sound
                                                      ended by itself with the key still down (a hyoshigi's crack) */
 {
@@ -693,7 +694,7 @@ static void part_cmd(int part, int what, int v)
         fm6_lfo_reset(&pt->lfo, pt->pat);
         break;
     case PART_RELEASE: {
-        float t = (float)(v < 20 ? 20 : v > 8000 ? 8000 : v) * 0.001f;
+        float t = (float)(v < 20 ? 20 : v > 12000 ? 12000 : v) * 0.001f;
         pt->yo_mult = fm_expf(-6.9078f / (t * FM_SR));
         break;
     }

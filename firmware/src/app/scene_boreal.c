@@ -778,7 +778,7 @@ SC_SMALL static void bo_enter(uint32_t seed, int16_t *kv)
     fm_part_cutoff(2, kv[BK_SPACE]);                  /* the drone's Cutoff */
     fm_part_patch(5, ZN_RIN);                         /* (a big surge's low bowl: cd_heavy) */
     fm_part_release(1, 3000);
-    fm_part_release(2, 5000);
+    fm_part_release(2, 9000);                     /* (the pad: a long fade, one chord into the next) */
     fm_part_release(3, 2600);
     fm_part_release(4, 7500);
     fm_part_release(5, 4000);
