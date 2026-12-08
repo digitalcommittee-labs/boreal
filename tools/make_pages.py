@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Make the ZEN-1 site for GitHub Pages (REPO below; the site is that repository's Pages):
+"""Make the Boreal site for GitHub Pages (REPO below; the site is that repository's Pages):
 
   index.html                    what ZEN-1 is, what is in it, and the ways in (web/site/index.html)
   guide/index.html              every control, knob, mood and scene in detail (web/site/guide.html)
@@ -28,7 +28,7 @@ SRC = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SRC / "web"))
 from make_site import product_of, strip_module  # noqa: E402  (Felucca's: the package format)
 
-REPO = "https://github.com/aceyprime/zen-1"   # the public repository
+REPO = "https://github.com/digitalcommittee-labs/boreal"   # the public repository
 
 SITE = SRC / "web" / "site"                     # the landing page and the guide (their text lives there)
 
@@ -46,11 +46,11 @@ def main(pkg, version, out):
     pkg, out = Path(pkg), Path(out)
     raw = pkg.read_bytes()
     product = product_of(raw)
-    if not re.fullmatch(r"FM-1_6\d{6}", product):
+    if not re.fullmatch(r"FM-1_26\d{6}", product):
         raise SystemExit(f"{pkg}: identity {product!r}: make a release build (./build.sh --release X.Y)")
     if b"FELUCCA-LOADER-1" not in raw:
         raise SystemExit(f"{pkg}: no update loader in it")
-    name = f"zen-1-{re.sub(r'[^A-Za-z0-9.-]', '-', version)}.fwsc"
+    name = f"boreal-{re.sub(r'[^A-Za-z0-9.-]', '-', version)}.fwsc"
     sha = os.environ.get("SITE_SHA", "")       # (tools/publish_pages.sh: the public branch's commit)
     try:
         sha = sha or subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=SRC, capture_output=True, text=True).stdout.strip() or "?"
@@ -77,7 +77,7 @@ def main(pkg, version, out):
     if tpkg:                                    # (local only: a testing build's own install page, install/testing/)
         traw = Path(tpkg).read_bytes()
         tproduct = product_of(traw)
-        if tproduct != "FM-1_600" or b"FELUCCA-LOADER-1" not in traw:
+        if tproduct != "FM-1_2600" or b"FELUCCA-LOADER-1" not in traw:
             raise SystemExit(f"{tpkg}: identity {tproduct!r}: not a testing build (./build.sh, no --release)")
         tname = name.replace(".fwsc", "-testing.fwsc")
         shutil.copy(tpkg, out / "firmware" / tname)

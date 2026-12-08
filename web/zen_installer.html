@@ -1,14 +1,14 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-only
      Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
-     ZEN-1: Felucca's installer page (web/index_pkg.html, by way of X0X, FoMni and FuMi-1), branded for ZEN-1,
+     Boreal (from ZEN-1's): Felucca's installer page (web/index_pkg.html, by way of X0X, FoMni and FuMi-1), branded for ZEN-1,
      English first.
      tools/make_pages.py inlines fm1pkg.js and fm1ota.js and the package's metadata. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Install · ZEN-1</title>
+<title>Install · Boreal</title>
 <style>
   /* light: the coral and the dim brown darkened just enough for 4.5:1 on the cream (and white on the coral) */
   :root { --bg: #faf4e8; --fg: #48392f; --dim: #6e5c4b; --accent: #b84a1e; --on-accent: #fff; --bad: #a3271b; --focus: #1f6fd1; }
@@ -42,8 +42,8 @@
 </head>
 <body>
 <main>
-  <button type="button" class="lang" id="lang" lang="ja">日本語</button>
-  <h1>Install ZEN-1 <span lang="ja" style="color:var(--dim);font-weight:400">禅</span></h1>
+  <button type="button" class="lang" id="lang" lang="ja" hidden>日本語</button>
+  <h1>Install Boreal</h1>
   <p class="small" data-t="what"></p>
   <p data-t="intro">Connect the FM-1 by USB, then press Install. It works in Chrome or Edge; the browser asks once to allow MIDI: allow it.</p>
   <p data-t="warn">Do not unplug the USB cable while writing.</p>
@@ -67,12 +67,11 @@
     <li data-t="stock3"></li>
   </ol>
   <p><button type="button" id="stockgo" disabled data-t="stockinstall">Install the stock firmware</button></p>
-  <p><a href="../" data-t="manual">About ZEN-1</a></p>
+  <p><a href="../" data-t="manual">About Boreal</a></p>
 </main>
 <footer>
-  <p class="small">ZEN-1 is built on <a href="https://github.com/cartesive/fumi-1" target="_blank" rel="noopener">FuMi-1<span class="sr" data-t="newtab"> (opens in a new tab)</span></a> by cartesive, whose instrument it keeps as a mode; on FoMni by Charles Vestal; and on Felucca by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener">Hügelton Instruments<span class="sr" data-t="newtab"> (opens in a new tab)</span></a>,
-    by way of X0X. The FM engine is Dexed's msfa (Apache-2.0). Some ideas (no code) come from Charles Vestal's <a href="https://github.com/charlesvestal/fm1-amb" target="_blank" rel="noopener">AMB-1<span class="sr" data-t="newtab"> (opens in a new tab)</span></a>, Leo Kuroshita's <a href="https://github.com/kurogedelic/avonlea" target="_blank" rel="noopener">Avonlea<span class="sr" data-t="newtab"> (opens in a new tab)</span></a>, keremimo's <a href="https://github.com/keremimo/melodee" target="_blank" rel="noopener">Melodee<span class="sr" data-t="newtab"> (opens in a new tab)</span></a>, ambalek's <a href="https://github.com/ambalek/fall" target="_blank" rel="noopener">fall<span class="sr" data-t="newtab"> (opens in a new tab)</span></a> (MIT) and the koi pond's from Dillbo's <a href="https://github.com/Dillbo/KoiBoi2" target="_blank" rel="noopener">KoiBoi2<span class="sr" data-t="newtab"> (opens in a new tab)</span></a> (ideas only); the recorded brook, breeze, crickets, pond frog, bush warbler, bamboo knock and owl are CC0 recordings from Freesound (BurghRecords, Anya_Media, Defelozedd94, shaunhillyard, warukunai, afleetingspeck, Breviceps, thegoosington); Hotaru's moon is from NASA's Scientific Visualization Studio CGI Moon Kit (LRO, public domain).<br>
-    Fonts: Barlow Semi Condensed and Noto Sans CJK (SIL OFL 1.1). Suiko and ST-50 are names of Suikohsha; M-VAVE and FM-1 are trademarks of their respective owners. ZEN-1 is affiliated with none of them.<br>
+  <p class="small">Boreal is by Digital Committee, inspired by and built on <a href="https://github.com/aceyprime/zen-1" target="_blank" rel="noopener">ZEN-1<span class="sr" data-t="newtab"> (opens in a new tab)</span></a> by AceyPrime: thank you! ZEN-1 is built on FuMi-1 by cartesive, FoMni by Charles Vestal and Felucca by Leo Kuroshita (Hügelton Instruments), by way of X0X. The FM engine is Dexed's msfa (Apache-2.0). The recorded nature sounds are CC0 recordings from Freesound.<br>
+    Fonts: Barlow Semi Condensed (SIL OFL 1.1). M-VAVE and FM-1 are trademarks of their respective owners. Boreal is affiliated with none of them.<br>
     <span data-t="license"></span> <a href="__REPO__" target="_blank" rel="noopener">__REPO_SHORT__<span class="sr" data-t="newtab"> (opens in a new tab)</span></a></p>
 </footer>
 <script type="module">
@@ -119,18 +118,18 @@ const TEXT = {
   en: {
     intro: "Connect the FM-1 by USB, then press Install. It works in Chrome or Edge; the browser asks once to allow MIDI: allow it.",
     newtab: " (opens in a new tab)", progress: "Progress", pct: ", {n} percent",
-    open: "This FM-1 runs M-VAVE's FM1 Open firmware. Put the stock firmware back first (\"Back to the stock firmware\" below), then install ZEN-1. It reports: ",
+    open: "This FM-1 runs M-VAVE's FM1 Open firmware. Put the stock firmware back first (\"Back to the stock firmware\" below), then install Boreal. It reports: ",
     warn: "Do not unplug the USB cable while writing.",
     install: "Install", other: "日本語",
-    manual: "About ZEN-1",
-    what: "ZEN-1 (禅) is custom firmware for the M-VAVE FM-1: ambient scenes (a cherry tree over a river, a koi pond, fireflies under the moon) whose movement is the music, to listen to or play with. FuMi-1's koto instrument stays on as a mode.",
+    manual: "About Boreal",
+    what: "Boreal is ambient custom firmware for the M-VAVE FM-1: a winter night where snowflakes play the notes and the northern lights make the echoes ring, to listen to or play with.",
     direct: "Connect the USB cable directly to the computer. No probe or Transporter is needed.",
     brick: "If the FM-1 no longer starts, a Mac can put the stock firmware back:",
     bricklink: "recovering an FM-1 that won't start",
     beta: "This is a beta and may be unstable. The author accepts no responsibility if your FM-1 is damaged or misbehaves because of this custom firmware. Use it at your own risk.",
     back: "To go back to the official firmware, use \"Back to the stock firmware\" below, or M-VAVE's own updater, M-UPGRADE (Downloads → PC Software → M-UPGRADE).",
     stockh: "Back to the stock firmware",
-    stockwhy: "This writes M-VAVE's own FM-1 V15 back, from ZEN-1 (or its safe mode, FuMi-1, FoMni, X0X, Felucca or M-VAVE's FM1 Open firmware) over the same USB cable. Settings saved in ZEN-1 may be lost.",
+    stockwhy: "This writes M-VAVE's own FM-1 V15 back, from Boreal (or its safe mode, or another custom firmware) over the same USB cable. Settings saved in Boreal may be lost.",
     stock1: "Download M-VAVE's FM-1 V15:",
     stock2: "Choose the file you downloaded:",
     stock3: "Connect the FM-1 by USB and press the button below.",
@@ -201,7 +200,7 @@ window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault
     const pkg = new Uint8Array(await r.arrayBuffer());
     if (productOf(pkg) !== meta.product) { sayK("badpkg"); return; }
     image = logicalImage(pkg);
-    say(`ZEN-1 ${meta.version}`);
+    say(`Boreal ${meta.version}`);
     $("go").disabled = false;
   } catch (e) { sayK("loadfail", e.message); }
 })();
