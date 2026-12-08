@@ -22,7 +22,20 @@ jobs:
       - name: JieLi toolchain
         run: tools/get_toolchain.sh
       - name: JieLi AC79 SDK (three files of it go into the package)
-        run: git clone -q --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK
+        run: |
+          # only its tools folder (a sparse, blobless clone: the whole SDK is large and gitee drops long transfers),
+          # tried up to five times
+          for i in 1 2 3 4 5; do
+            rm -rf ~/fw-AC79_AIoT_SDK
+            if git clone -q --depth 1 --filter=blob:none --sparse --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+                 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK &&
+               git -C ~/fw-AC79_AIoT_SDK sparse-checkout set cpu/wl82/tools &&
+               [ -f ~/fw-AC79_AIoT_SDK/cpu/wl82/tools/uboot.boot ]; then
+              exit 0
+            fi
+            echo "attempt $i failed; again in 20 s"; sleep 20
+          done
+          exit 1
       - name: Simulator scenarios (the whole app on the host)
         run: |
           host/build_host.sh
