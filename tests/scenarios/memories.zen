@@ -4,7 +4,7 @@
 wait 2400
 expect memcur 0
 expect knob3 100
-# 3 Feu de camp: Rhodes, Fireside, Bowed, G major at 76, Cutoff 75
+# 3 Campfire: Rhodes, Fireside, Bowed, G major at 76, Cutoff 75
 spin PRESET 1
 wait 250
 spin PRESET 1

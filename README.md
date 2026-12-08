@@ -26,7 +26,7 @@ firmware whose scenes, conductor and renderer it grew from. Thank you, AceyPrime
   wolf, bullfrog).
 - **Effects.** Reverb (Plate, Room, Hall, Cathedral, Shimmer, Dark) and a ping-pong delay on the tempo, then
   chorus, tape, warmth and lo-fi. The bass stays dry.
-- **Five memories.** Whole ambiances: Nuit claire, Marais, Feu de camp, Aurore, Sous la glace. Turn PRESETS to
+- **Five memories.** Whole ambiances: Clear Night, Marsh, Campfire, Aurora, Under the Ice. Turn PRESETS to
   go from one to the next; they glide in over a few seconds, the chords change on the bar. Hold REC to keep your
   own.
 - **Drift.** Press ARP and the ambiance moves by itself, slowly, for hours: levels and effects wander, the pad and

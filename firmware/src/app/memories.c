@@ -36,36 +36,36 @@ typedef struct {
 typedef char amb_mem_fits[(sizeof(amb_mem_t) == AMB_MEM_SZ - 2u) ? 1 : -1];
 
 static const int8_t AMB_MEM_EXT[7] = {BK_BASST, BK_DRONET, BK_RESTS, BK_STARS, BK_ANIMAL, BK_ANIVOL, BK_CALLS};
-static const char *const AMB_MEM_NAME[AMB_NMEM] = {"Nuit claire", "Marais", "Feu de camp", "Aurore", "Sous la glace"};
+static const char *const AMB_MEM_NAME[AMB_NMEM] = {"Clear Night", "Marsh", "Campfire", "Aurora", "Under the Ice"};
 
 /* a chord of the Chords page: its root (1..12, C..B), octave (2..5), kind (0 Maj, 1 Min triad ..) and bars (4 or 8) */
 #define MS(r, o, k, b) {(uint8_t)((r) | (((o) - 3) & 3) << 4), (uint8_t)((k) | ((b) == 8 ? 2 : 0) << 3)}
 static const amb_mem_t AMB_MEM_FACTORY[AMB_NMEM] = {
-    {   /* Nuit claire: a still, clear night; D minor, Hall, the lights up, an owl */
+    {   /* Clear Night: a still, clear night; D minor, Hall, the lights up, an owl */
         {100, 80, 25, 2, 70, 6, 40, 30, 30, 2, 20, 0, 10, 0},
         {0, 85, 50, 45, 40, 30, 1, 25, 0, 10, 70, 15},
         {0, 11, 0, 70, 1, 35, 25},
         3, 2, 0, 70, 0, 0, 0,
         {MS(3, 3, 1, 4), MS(11, 2, 0, 4), MS(6, 3, 0, 4), MS(1, 3, 0, 4)}},
-    {   /* Marais: the marsh at dusk; E minor, a dark room, frogs */
+    {   /* Marsh: the marsh at dusk; E minor, a dark room, frogs */
         {100, 65, 30, 5, 55, 3, 45, 20, 15, 2, 10, 25, 30, 0},
         {4, 70, 45, 40, 60, 30, 13, 30, 0, 25, 30, 10},
         {1, 5, 0, 30, 4, 45, 50},
         5, 2, 0, 64, 0, 0, 0,
         {MS(5, 3, 1, 4), MS(1, 3, 0, 4), MS(8, 3, 0, 4), MS(3, 3, 0, 4)}},
-    {   /* Feu de camp: by the fire; G major, warm and taped, a wolf far off */
+    {   /* Campfire: by the fire; G major, warm and taped, a wolf far off */
         {100, 60, 20, 0, 45, 2, 35, 25, 25, 2, 15, 45, 45, 10},
         {2, 75, 55, 35, 60, 35, 18, 35, 0, 30, 40, 20},
         {0, 10, 0, 50, 3, 30, 15},
         8, 1, 0, 76, 0, 0, 0,
         {MS(8, 3, 0, 4), MS(5, 3, 1, 4), MS(1, 3, 0, 4), MS(3, 3, 0, 4)}},
-    {   /* Aurore: the sky alight; A major, Shimmer, many stars, a loon */
+    {   /* Aurora: the sky alight; A major, Shimmer, many stars, a loon */
         {100, 85, 35, 4, 85, 5, 50, 35, 35, 2, 35, 0, 0, 0},
         {6, 100, 50, 50, 30, 30, 2, 30, 0, 0, 95, 25},
         {0, 9, 0, 85, 2, 30, 20},
         10, 1, 0, 72, 0, 0, 0,
         {MS(10, 3, 0, 4), MS(5, 3, 0, 4), MS(7, 3, 1, 4), MS(3, 3, 0, 4)}},
-    {   /* Sous la glace: under the ice; C minor, slow chords, deep and dark */
+    {   /* Under the Ice: under the ice; C minor, slow chords, deep and dark */
         {70, 90, 30, 5, 90, 7, 55, 15, 10, 2, 25, 10, 50, 0},
         {3, 55, 40, 55, 55, 40, 20, 15, 0, 40, 15, 5},
         {0, 8, 0, 10, 0, 0, 0},
@@ -117,7 +117,7 @@ static void amb_mem_put(int i, const amb_mem_t *m)
         *amb_mem_byte((uint32_t)i * AMB_MEM_SZ + k) = b[k];
 }
 static int amb_mem_cur(void) { return proj.frogs >= 1u && proj.frogs <= AMB_NMEM ? proj.frogs - 1 : 0; }
-static void amb_mem_label(int i, char *t)          /* "3 Feu de camp" */
+static void amb_mem_label(int i, char *t)          /* "3 Campfire" */
 {
     t[0] = (char)('1' + i);
     t[1] = ' ';

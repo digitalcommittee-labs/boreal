@@ -3,7 +3,7 @@
 wait 1500
 expect mode 1
 expect scene 0
-# a program: a memory (program 2: 2 Marais), gliding in over 4 s
+# a program: a memory (program 2: 2 Marsh), gliding in over 4 s
 midi C0 01 00
 wait 5000
 expect scene 0
