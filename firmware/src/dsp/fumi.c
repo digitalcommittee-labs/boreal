@@ -865,7 +865,7 @@ static void controls_block(void)
 static int fx_rev_type, fx_rev_len = 60;
 /* the FX's second page: a chorus (two taps moving 7..17 ms, slow, left and right a quarter apart) and a lo-fi (the
  * rate held down to ~4 kHz and the bits to six at 100), each mixed in by its amount, on the FX bus before the delay */
-#define CH_N 2048
+#define CH_N 1024                                   /* (the taps reach 750 samples: 1024 is room enough, 2 KB of pool back) */
 static int16_t ch_buf[CH_N] FM_POOL;
 static int ch_w, lf_cnt;
 static float ch_ph, lf_l, lf_r;
