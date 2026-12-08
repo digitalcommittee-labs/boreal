@@ -214,7 +214,7 @@ static void bo_palette(void)
         r8_pal_ramp(BO_MTN + 3, 3, sn, r8_mix(sn, rk, 0.5f));
     }
     {   /* the spruces: near black green; snow on their boughs */
-        uint32_t nd = r8_mix(0x14281Eu, 0x040806u, d), sn = r8_mix(r8_mix(0xC8D4EEu, 0x46526Eu, d), glow, 0.15f * a);
+        uint32_t nd = r8_mix(0x14281Eu, (0x04u << 16) | 0x0806u, d), sn = r8_mix(r8_mix(0xC8D4EEu, 0x46526Eu, d), glow, 0.15f * a);
         r8_pal_ramp(BO_TREE, 4, r8_mix(r8_mix(0x22344Au, 0x0A1018u, d), r8_base[BO_SKY + 60], 0.5f * cl), nd);
         r8_pal_set(BO_TREE + 4, sn);
         r8_pal_set(BO_TREE + 5, r8_mix(sn, nd, 0.45f));
